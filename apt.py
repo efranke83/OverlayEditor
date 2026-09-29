@@ -27,19 +27,19 @@ apt_versions = [600, 703, 715, 810, 850, 1000, 1050, 1100]
 def scanApt(filename):
     airports={}	# (name, (lat,lon), fileoffset) by code
     nav=[]	# (type,lat,lon,hdg)
-    h=file(filename, 'rU')	# assumes ascii
+    h=open(filename, 'r')	# assumes ascii
     if not h.readline().strip() in ['A','I']:
-        raise AssertionError, "Invalid apt.dat file."
+        raise AssertionError("Invalid apt.dat file.")
     while True:	# NYEXPRO has a blank line here
         c=h.readline().split()
         if c: break
     try:
         ver = int(c[0])
     except:
-        raise AssertionError, "Invalid apt.dat file."
+        raise AssertionError("Invalid apt.dat file.")
     if not ver in apt_versions:
-        print ver, type(ver)
-        raise AssertionError, "Can't read version %.2f apt.dat files." % (ver/100.0)
+        print(ver, type(ver))
+        raise AssertionError("Can't read version %.2f apt.dat files." % (ver/100.0))
 
     code=name=loc=None
     offset=0
@@ -54,9 +54,9 @@ def scanApt(filename):
             if code and loc:
                 airports[code]=(name,loc,offset)
                 code=name=loc=None
-            offset=long(h.tell())	# cast to long for 64bit Linux
+            offset=int(h.tell())	# cast to long for 64bit Linux
             code=c[4]#.decode('latin1')
-            name=(' '.join(c[5:])).decode('latin1')
+            name=' '.join(c[5:])
         elif id==18 and int(c[3]):	# Beacon - goes in nav
             nav.append((id*10+int(c[3]), float(c[1]),float(c[2]), 0))
         elif id==19:	# Windsock - goes in nav
@@ -100,21 +100,21 @@ def readApt(filename, offset=None):
     airports={}	# (name, (lat,lon), (taxiways, runways, markings)) by ICAO code
     nav=[]	# (type,lat,lon,hdg)
     firstcode=None
-    h=open(filename, 'rU')
+    h=open(filename, 'r')
     if offset:
         h.seek(offset)
     else:
         if not h.readline().strip() in ['A','I']:
-            raise AssertionError, "The apt.dat file in this package is invalid."
+            raise AssertionError("The apt.dat file in this package is invalid.")
         while True:	# NYEXPRO has a blank line here
             c=h.readline().split()
             if c: break
         try:
             ver = int(c[0])
         except:
-            raise AssertionError, "The apt.dat file in this package is invalid."
+            raise AssertionError("The apt.dat file in this package is invalid.")
         if not ver in apt_versions:
-            raise AssertionError, "Can't read version %.2f apt.dat file in this package." % (ver/100.0)
+            raise AssertionError("Can't read version %.2f apt.dat file in this package." % (ver/100.0))
 
     code = name = None
     loc = None		# airport location
@@ -156,7 +156,7 @@ def readApt(filename, offset=None):
                 pavement = [surface]	# holes just continue from previous pavement
             elif id==115 or id==116:
                 # not allowed in pavement
-                raise AssertionError, "The apt.dat file in this package is invalid."
+                raise AssertionError("The apt.dat file in this package is invalid.")
             else:
                 # something else
                 pavement = linear = None
@@ -222,27 +222,27 @@ def readApt(filename, offset=None):
                 linear = None
             else:
                 # not allowed anything else
-                raise AssertionError, "The apt.dat file in this package is invalid."
+                raise AssertionError("The apt.dat file in this package is invalid.")
 
         elif id in [1,16,17]:		# Airport/Seaport/Heliport
             if offset:	# reached next airport
-                if not runways: raise AssertionError, "Airport %s does not have any runways." % code
+                if not runways: raise AssertionError("Airport %s does not have any runways." % code)
                 h.close()
                 return (taxiways, runways, markings)
             if code:
                 if code in airports:
-                    if loc: raise AssertionError, "Airport %s is listed more than once." % code
+                    if loc: raise AssertionError("Airport %s is listed more than once." % code)
                 elif not runways:
-                    raise AssertionError, "Airport %s does not have any runways." % code
+                    raise AssertionError("Airport %s does not have any runways." % code)
                 else:
                     airports[code] = (name, loc, (taxiways, runways, markings))
                 code=name=loc=None
                 taxiways = []
                 runways  = []
                 markings = []
-            code=c[4].decode('latin1')
+            code=c[4]
             if not firstcode: firstcode=code
-            name=(' '.join(c[5:])).decode('latin1')
+            name=' '.join(c[5:])
 
         elif id==10:	# Old-style runway / taxiway / helipad
             # see 100 or 102 for output format
@@ -294,26 +294,26 @@ def readApt(filename, offset=None):
             break
 
     if offset:
-        if not runways: raise AssertionError, "Airport %s does not have any runways." % code
+        if not runways: raise AssertionError("Airport %s does not have any runways." % code)
         h.close()
         return (taxiways, runways, markings)
     # last one
     if code:
         if code in airports:
-            if loc: raise AssertionError, "Airport %s is listed more than once." % code
+            if loc: raise AssertionError("Airport %s is listed more than once." % code)
         elif not runways:
-            raise AssertionError, "Airport %s does not have any runways." % code
+            raise AssertionError("Airport %s does not have any runways." % code)
         else:
             airports[code] = (name, loc, (taxiways, runways, markings))
     else:
-        raise AssertionError, "The apt.dat file in this package is empty."
+        raise AssertionError("The apt.dat file in this package is empty.")
     h.close()
     return (airports, nav, firstcode)
 
 
 def readNav(filename):
     nav=[]	# (type,lat,lon,hdg)
-    h=open(filename, 'rU')
+    h=open(filename, 'r')
     if not h.readline().strip() in ['A','I']:
         raise IOError
     while True:
@@ -368,8 +368,8 @@ def layoutApt(tile, aptdatfile, airports, elev):
     tile = BBox(tile[0], tile[0]+1, tile[1], tile[1]+1)			# bounding box for displaying ICAO code
     bezpts = 6	# balance between speed and quality
 
-    for code, (name, aptloc, apt) in airports.iteritems():
-        if __debug__: clock=time.clock()	# Processor time
+    for code, (name, aptloc, apt) in airports.items():
+        if __debug__: clock=time.perf_counter()	# Processor time
         if not area.inside(*aptloc):
             continue
         if tile.inside(*aptloc):
@@ -379,7 +379,7 @@ def layoutApt(tile, aptdatfile, airports, elev):
         shoulders = defaultdict(list)
         markings  = []
         thisarea=BBox()
-        if isinstance(apt, long):
+        if isinstance(apt, int):
             # default airport
             try:
                 (apttaxiways, aptrunways, aptmarkings) = thisapt = readApt(aptdatfile, apt)
@@ -541,23 +541,23 @@ def layoutApt(tile, aptdatfile, airports, elev):
             newthing.append([x, elev.height(x,z), z] + color)
             marray.append(array(newthing, float32))
 
-        if __debug__: print "%6.3f time to layout %s" % (time.clock()-clock, code)
+        if __debug__: print("%6.3f time to layout %s" % (time.perf_counter()-clock, code))
 
         if not runways and not taxiways:
             continue	# didn't add anything (except helipads)
 
         # Find patches under this airport
-        if __debug__: clock=time.clock()	# Processor time
+        if __debug__: clock=time.perf_counter()	# Processor time
         meshtris = elev.getbox(thisarea)
 
         for (kind,varray) in [(shoulders, svarray),
                               (taxiways,  tvarray),
                               (runways,   rvarray)]:
             # tessellate similar surfaces together
-            for (surface, windings) in kind.iteritems():
+            for (surface, windings) in kind.items():
                 col = surfaces.get(surface, surfaces[0])
                 varray.extend(elev.drapeapt(windings, col[0], col[1], meshtris))
-        if __debug__: print "%6.3f time to tessellate %s" % (time.clock()-clock, code)
+        if __debug__: print("%6.3f time to tessellate %s" % (time.perf_counter()-clock, code))
 
     varray=svarray+tvarray+rvarray
     shoulderlen=len(svarray)

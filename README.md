@@ -1,9 +1,31 @@
 # OverlayEditor
 
 This application edits [X-Plane](http://www.x-plane.com/) DSF "overlay" scenery packages for X-Plane 8.30 or later.
-It runs on Windows 2000 or later, MacOS 10.5 or later and Linux.
+It runs on Windows, macOS, and Linux.
 
 The application allows you to place 3D objects, building facades, draped textures, roads and other kinds of scenery objects on top of X-Plane's terrain. The application does not edit X-Plane airport layouts (_i.e._ runways, taxiways and navaids) and does not edit X-Plane's terrain mesh, but it does read and display both of these in simplified form so you can see where you're placing your objects.
+
+## Runtime Requirements
+
+Run the editor with Python 3.10 or later and wxPython Phoenix 4.2 or later.
+Install the Python dependencies listed in `requirements.txt`. On Ubuntu 24.04,
+install wxPython from the distribution because PyPI falls back to compiling
+wxWidgets, which requires GTK development libraries:
+
+```sh
+sudo apt install python3-wxgtk4.0
+```
+
+For a virtual environment based on Ubuntu's `/usr/bin/python3`, enable access to
+system packages when creating it:
+
+```sh
+python3 -m venv --system-site-packages .venv
+```
+
+Other Linux distributions should use their wxPython Phoenix package (version
+4.2 or later), or install the GTK 3 development dependencies before installing
+wxPython from PyPI.
 
 ## License
 

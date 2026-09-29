@@ -122,25 +122,25 @@ class GLstate():
             pointfs   = open('Resources/point.fs').read()
             self.textureshader = compileProgram(compileShader(vanilla, GL_VERTEX_SHADER),
                                                 compileShader(unlit, GL_FRAGMENT_SHADER))
-            if __debug__: print glGetProgramInfoLog(self.textureshader)
+            if __debug__: print(glGetProgramInfoLog(self.textureshader))
             self.transform_pos = glGetUniformLocation(self.textureshader, 'transform')
             self.colorshader   = compileProgram(compileShader(colorvs, GL_VERTEX_SHADER),
                                                 compileShader(colorfs, GL_FRAGMENT_SHADER))
-            if __debug__: print glGetProgramInfoLog(self.colorshader)
+            if __debug__: print(glGetProgramInfoLog(self.colorshader))
             assert glGetProgramiv(self.colorshader, GL_LINK_STATUS), glGetProgramInfoLog(self.colorshader)
-            if platform=='win32' and glGetString(GL_VENDOR)=='Intel' and glGetString(GL_VERSION).startswith('2.'):
+            if platform=='win32' and glGetString(GL_VENDOR).decode('ascii')=='Intel' and glGetString(GL_VERSION).decode('ascii').startswith('2.'):
                 # gl_PointCoord broken on Gen5 and older - http://lists.freedesktop.org/archives/mesa-commit/2012-March/036247.html
                 self.pointshader = None
                 glPointSize(5.0)
             else:
                 self.pointshader   = compileProgram(compileShader(colorvs, GL_VERTEX_SHADER),
                                                     compileShader(pointfs, GL_FRAGMENT_SHADER))
-                if __debug__: print glGetProgramInfoLog(self.pointshader)
+                if __debug__: print(glGetProgramInfoLog(self.pointshader))
                 glEnable(GL_POINT_SPRITE)
             if glInitInstancedArraysARB():
                 self.instancedshader = compileProgram(compileShader(instanced, GL_VERTEX_SHADER),
                                                       compileShader(unlit, GL_FRAGMENT_SHADER))
-                if __debug__: print glGetProgramInfoLog(self.instancedshader)
+                if __debug__: print(glGetProgramInfoLog(self.instancedshader))
                 self.instanced_transform_pos = glGetAttribLocation(self.instancedshader, 'transform')
                 self.instanced_selected_pos  = glGetAttribLocation(self.instancedshader, 'selected')
                 self.instanced_arrays = True
@@ -158,10 +158,10 @@ class GLstate():
     def set_texture(self, id):
         if self.texture!=id:
             if __debug__:
-                if self.debug: print "set_texture", id
+                if self.debug: print("set_texture", id)
             if id is None:
                 if __debug__:
-                    if self.debug: print "set_texture disable GL_TEXTURE_COORD_ARRAY"
+                    if self.debug: print("set_texture disable GL_TEXTURE_COORD_ARRAY")
                 glDisableClientState(GL_TEXTURE_COORD_ARRAY)
                 if self.shaders: glUseProgram(self.colorshader)
                 if self.texture!=0:
@@ -169,13 +169,13 @@ class GLstate():
             else:
                 if self.texture is None:
                     if __debug__:
-                        if self.debug: print "set_texture enable GL_TEXTURE_COORD_ARRAY"
+                        if self.debug: print("set_texture enable GL_TEXTURE_COORD_ARRAY")
                     glEnableClientState(GL_TEXTURE_COORD_ARRAY)
                     if self.shaders: glUseProgram(self.textureshader)
                 glBindTexture(GL_TEXTURE_2D, id)
             self.texture=id
         elif __debug__:
-            if self.debug: print "set_texture already", id
+            if self.debug: print("set_texture already", id)
 
     def set_color(self, color):
         if self.color!=color:
@@ -183,56 +183,56 @@ class GLstate():
                 # Colors from VBO
                 if __debug__:
                     if self.debug:
-                        print "set_color None"
-                        print "set_color enable GL_COLOR_ARRAY"
+                        print("set_color None")
+                        print("set_color enable GL_COLOR_ARRAY")
                 glEnableClientState(GL_COLOR_ARRAY)
             else:
                 # Color specified explicitly
                 if __debug__:
-                    if self.debug: print "set_color (%.3f, %.3f. %.3f)" % color
+                    if self.debug: print("set_color (%.3f, %.3f. %.3f)" % color)
                 if self.color is None:
                     if __debug__:
-                        if self.debug: print "set_color disable GL_COLOR_ARRAY"
+                        if self.debug: print("set_color disable GL_COLOR_ARRAY")
                     glDisableClientState(GL_COLOR_ARRAY)
                 glColor3f(*color)
             self.color=color
         elif __debug__:
             if self.debug:
                 if self.color is None:
-                    print "set_color already None"
+                    print("set_color already None")
                 else:
-                    print "set_color already (%.3f, %.3f. %.3f)" % color
+                    print("set_color already (%.3f, %.3f. %.3f)" % color)
 
     def set_depthtest(self, depthtest):
         # Occlusion query counts "the number of samples that pass the depth and stencil tests", which ATI interpret
         # as meaning that the depth test must be enabled. So control depth test via DepthFunc rather than glEnable.
         if self.depthtest!=depthtest:
             if __debug__:
-                if self.debug: print "set_depthtest", depthtest
+                if self.debug: print("set_depthtest", depthtest)
             self.depthtest=depthtest
             if depthtest:
                 glDepthFunc(GL_LESS)
             else:
                 glDepthFunc(GL_ALWAYS)
         elif __debug__:
-            if self.debug: print "set_depthtest already", depthtest
+            if self.debug: print("set_depthtest already", depthtest)
 
     def set_cull(self, cull):
         if self.cull!=cull:
             if __debug__:
-                if self.debug: print "set_cull", cull
+                if self.debug: print("set_cull", cull)
             self.cull=cull
             if cull:
                 glEnable(GL_CULL_FACE)
             else:
                 glDisable(GL_CULL_FACE)
         elif __debug__:
-            if self.debug: print "set_cull already", cull
+            if self.debug: print("set_cull already", cull)
 
     def set_poly(self, poly):
         if self.poly!=poly:
             if __debug__:
-                if self.debug: print "set_poly", poly
+                if self.debug: print("set_poly", poly)
             self.poly=poly
             if poly:
                 glEnable(GL_POLYGON_OFFSET_FILL)
@@ -241,42 +241,42 @@ class GLstate():
                 glDisable(GL_POLYGON_OFFSET_FILL)
                 glDepthMask(GL_TRUE)
         elif __debug__:
-            if self.debug: print "set_poly already", poly
+            if self.debug: print("set_poly already", poly)
 
     def set_instance(self, vertexcache):
         if vertexcache.realize_instance(self.instance_vbo) or self.current_vbo!=self.instance_vbo:
             if __debug__:
-                if self.debug: print "set_instance"
+                if self.debug: print("set_instance")
             self.instance_vbo.bind()
             glTexCoordPointer(2, GL_FLOAT, 20, self.instance_vbo+12)
             glVertexPointer(3, GL_FLOAT, 20, self.instance_vbo)
             self.current_vbo=self.instance_vbo
         elif __debug__:
-            if self.debug: print "set_instance already instance_vbo"
+            if self.debug: print("set_instance already instance_vbo")
 
     def set_vector(self, vertexcache):
         if vertexcache.realize_vector(self.vector_vbo, self.vector_indices_vbo) or self.current_vbo!=self.vector_vbo:
             if __debug__:
-                if self.debug: print "set_vector"
+                if self.debug: print("set_vector")
             self.vector_indices_vbo.bind()
             self.vector_vbo.bind()
             glColorPointer(3, GL_FLOAT, 24, self.vector_vbo+12)
             glVertexPointer(3, GL_FLOAT, 24, self.vector_vbo)
             self.current_vbo=self.vector_vbo
         elif __debug__:
-            if self.debug: print "set_vector already vector_vbo"
+            if self.debug: print("set_vector already vector_vbo")
 
     def set_dynamic(self, vertexcache):
         if vertexcache.realize_dynamic(self.dynamic_vbo) or self.current_vbo!=self.dynamic_vbo:
             if __debug__:
-                if self.debug: print "set_dynamic"
+                if self.debug: print("set_dynamic")
             self.dynamic_vbo.bind()
             glColorPointer(3, GL_FLOAT, 24, self.dynamic_vbo+12)
             glTexCoordPointer(2, GL_FLOAT, 24, self.dynamic_vbo+12)
             glVertexPointer(3, GL_FLOAT, 24, self.dynamic_vbo)
             self.current_vbo=self.dynamic_vbo
         elif __debug__:
-            if self.debug: print "set_dynamic already dynamic_vbo"
+            if self.debug: print("set_dynamic already dynamic_vbo")
 
     def set_attrib_selected(self, pos, selectflags):
         self.selected_vbo.set_array(selectflags)
@@ -286,10 +286,10 @@ class GLstate():
     def alloc_queries(self, needed):
         if len(self.queries)<needed:
             if len(self.queries): glDeleteQueries(len(self.queries), self.queries)
-            needed=(needed/256+1)*256	# round up
+            needed=((needed+255)//256)*256	# round up to a multiple of 256
             self.queries=glGenQueries(needed)
             if __debug__:
-                if self.debug: print "get_queries", self.queries
+                if self.debug: print("get_queries", self.queries)
 
     def pickmatrix(self, x, y, width, height, viewx, viewy):
         # like gluPickMatrix, but doesn't actually load the resultant matrix into OpenGL
@@ -309,9 +309,9 @@ class MyGL(wx.glcanvas.GLCanvas):
 
         self.parent=parent
         self.frame=frame
-        self.movecursor=wx.StockCursor(wx.CURSOR_SIZING)
-        self.scrollcursor=wx.StockCursor(wx.CURSOR_HAND)
-        self.dragcursor=wx.StockCursor(wx.CURSOR_CROSS)
+        self.movecursor=wx.Cursor(wx.CURSOR_SIZING)
+        self.scrollcursor=wx.Cursor(wx.CURSOR_HAND)
+        self.dragcursor=wx.Cursor(wx.CURSOR_CROSS)
 
         self.doneinit=False	# Has glInit been called?
         self.valid=False	# do we have valid data for a redraw?
@@ -346,8 +346,8 @@ class MyGL(wx.glcanvas.GLCanvas):
         self.selectsaved=set()	# Selection at start of ctrl drag box
         self.snapnode = None	# (Polygon, idx) of node we snapped to in ClickModes.DragNode mode
         self.draginert=True
-        self.dragx=wx.SystemSettings_GetMetric(wx.SYS_DRAG_X)
-        self.dragy=wx.SystemSettings_GetMetric(wx.SYS_DRAG_Y)
+        self.dragx=wx.SystemSettings.GetMetric(wx.SYS_DRAG_X)
+        self.dragy=wx.SystemSettings.GetMetric(wx.SYS_DRAG_Y)
         if self.dragx<=1 or self.dragx>8 or self.dragy<=1 or self.dragy>8:
             self.dragx=self.dragy=5	# Finder on Mac appears to use 5
 
@@ -378,7 +378,7 @@ class MyGL(wx.glcanvas.GLCanvas):
         except:
             # Failed - try with safe 16bit depth buffer.
             try:
-                if __debug__: print "Trying 16bit depth buffer"
+                if __debug__: print("Trying 16bit depth buffer")
                 # wxGTK<=2.8 has no way to discover if this fails, so will segfault later
                 wx.glcanvas.GLCanvas.__init__(self, parent, style=wx.FULL_REPAINT_ON_RESIZE|wx.WANTS_CHARS,
                                               attribList=[wx.glcanvas.WX_GL_RGBA,wx.glcanvas.WX_GL_DOUBLEBUFFER,wx.glcanvas.WX_GL_DEPTH_SIZE, 16])
@@ -392,20 +392,20 @@ class MyGL(wx.glcanvas.GLCanvas):
         self.glstate=None
         self.vertexcache=None
 
-        wx.EVT_ERASE_BACKGROUND(self, self.OnEraseBackground)
-        wx.EVT_KEY_DOWN(self, self.OnKeyDown)
-        wx.EVT_MOUSEWHEEL(self, self.OnMouseWheel)
-        wx.EVT_MOTION(self, self.OnMouseMotion)
-        wx.EVT_LEFT_DOWN(self, self.OnLeftDown)
-        wx.EVT_LEFT_UP(self, self.OnLeftUp)
-        wx.EVT_MIDDLE_DOWN(self, self.OnMiddleDown)
-        wx.EVT_MIDDLE_UP(self, self.OnMiddleUp)
-        wx.EVT_IDLE(self, self.OnIdle)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, self.OnEraseBackground)
+        self.Bind(wx.EVT_KEY_DOWN, self.OnKeyDown)
+        self.Bind(wx.EVT_MOUSEWHEEL, self.OnMouseWheel)
+        self.Bind(wx.EVT_MOTION, self.OnMouseMotion)
+        self.Bind(wx.EVT_LEFT_DOWN, self.OnLeftDown)
+        self.Bind(wx.EVT_LEFT_UP, self.OnLeftUp)
+        self.Bind(wx.EVT_MIDDLE_DOWN, self.OnMiddleDown)
+        self.Bind(wx.EVT_MIDDLE_UP, self.OnMiddleUp)
+        self.Bind(wx.EVT_IDLE, self.OnIdle)
         #wx.EVT_KILL_FOCUS(self, self.OnKill)	# debug
         
         self.timer=wx.Timer(self, wx.ID_ANY)
-        wx.EVT_TIMER(self, self.timer.GetId(), self.OnTimer)
-        wx.EVT_PAINT(self, self.OnPaint)
+        self.Bind(wx.EVT_TIMER, self.OnTimer, id = self.timer.GetId())
+        self.Bind(wx.EVT_PAINT, self.OnPaint)
 
     def glInit(self):
         # Setup state
@@ -417,7 +417,7 @@ class MyGL(wx.glcanvas.GLCanvas):
             self.SetCurrent(self.context)
         else:
             self.SetCurrent()
-        if log_glstate: print "%s\n%s\n%s\nRGBA: %d%d%d%d, Depth: %d, Stencil: %d, Aux: %d, DoubleBuffer: %d" % (glGetString(GL_VENDOR), glGetString(GL_RENDERER), glGetString(GL_VERSION), glGetInteger(GL_RED_BITS), glGetInteger(GL_GREEN_BITS), glGetInteger(GL_BLUE_BITS), glGetInteger(GL_ALPHA_BITS), glGetInteger(GL_DEPTH_BITS), glGetInteger(GL_STENCIL_BITS), glGetInteger(GL_AUX_BUFFERS), glGetBoolean(GL_DOUBLEBUFFER))
+        if log_glstate: print("%s\n%s\n%s\nRGBA: %d%d%d%d, Depth: %d, Stencil: %d, Aux: %d, DoubleBuffer: %d" % (glGetString(GL_VENDOR), glGetString(GL_RENDERER), glGetString(GL_VERSION), glGetInteger(GL_RED_BITS), glGetInteger(GL_GREEN_BITS), glGetInteger(GL_BLUE_BITS), glGetInteger(GL_ALPHA_BITS), glGetInteger(GL_DEPTH_BITS), glGetInteger(GL_STENCIL_BITS), glGetInteger(GL_AUX_BUFFERS), glGetBoolean(GL_DOUBLEBUFFER)))
 
         if not vbo.get_implementation():
             myMessageBox('This application requires the use of OpenGL Vertex Buffer Objects (VBOs) which are not supported by your graphics card.\nTry updating the drivers for your graphics card.',
@@ -462,18 +462,18 @@ class MyGL(wx.glcanvas.GLCanvas):
                 import OpenGL_accelerate.formathandler	# for py2exe
                 import OpenGL_accelerate.nones_formathandler	# for py2exe
                 import OpenGL.acceleratesupport
-                print 'PyOpenGL acceleration:\t\t%s' % (OpenGL.acceleratesupport.ACCELERATE_AVAILABLE and 'yes' or 'no')
+                print('PyOpenGL acceleration:\t\t%s' % (OpenGL.acceleratesupport.ACCELERATE_AVAILABLE and 'yes' or 'no'))
             except:
-                print 'PyOpenGL acceleration:\t\tnot supported'
-            print 'max_texture_size:\t\t%d' % self.vertexcache.texcache.maxtexsize
-            print 'texture_non_power_of_two:\t%s' % (self.vertexcache.texcache.npot and 'yes' or 'no')
-            print 'texture_compression:\t\t%s' % (self.vertexcache.texcache.compress and 'yes' or 'no')
-            print 'texture_compression_s3tc:\t%s' % (self.vertexcache.texcache.s3tc and 'yes' or 'no')
-            print 'bgra:\t\t\t\t%s' % (self.vertexcache.texcache.bgra and 'yes' or 'no')
-            print 'shaders:\t\t\t%s' % (self.glstate.shaders and 'yes' or 'no')
-            print 'gpu_shader4:\t\t\t%s' % (glInitGpuShader4EXT() and 'yes' or 'no')
-            print 'instanced_arrays:\t\t%s' % (self.glstate.instanced_arrays and 'yes' or 'no')
-            print 'multi_draw_arrays:\t\t%s' % (self.glstate.multi_draw_arrays and 'yes' or 'no')
+                print('PyOpenGL acceleration:\t\tnot supported')
+            print('max_texture_size:\t\t%d' % self.vertexcache.texcache.maxtexsize)
+            print('texture_non_power_of_two:\t%s' % (self.vertexcache.texcache.npot and 'yes' or 'no'))
+            print('texture_compression:\t\t%s' % (self.vertexcache.texcache.compress and 'yes' or 'no'))
+            print('texture_compression_s3tc:\t%s' % (self.vertexcache.texcache.s3tc and 'yes' or 'no'))
+            print('bgra:\t\t\t\t%s' % (self.vertexcache.texcache.bgra and 'yes' or 'no'))
+            print('shaders:\t\t\t%s' % (self.glstate.shaders and 'yes' or 'no'))
+            print('gpu_shader4:\t\t\t%s' % (glInitGpuShader4EXT() and 'yes' or 'no'))
+            print('instanced_arrays:\t\t%s' % (self.glstate.instanced_arrays and 'yes' or 'no'))
+            print('multi_draw_arrays:\t\t%s' % (self.glstate.multi_draw_arrays and 'yes' or 'no'))
 
 
     def OnEraseBackground(self, event):
@@ -539,10 +539,10 @@ class MyGL(wx.glcanvas.GLCanvas):
         if self.clickmode==ClickModes.DragNode:
             assert len(self.selected)==1
             if self.selectedlayoutpending:
-                if __debug__: clock2 = time.clock()
+                if __debug__: clock2 = time.perf_counter()
                 placement = list(self.selected)[0]
                 self.selectednode = placement.layout(self.tile, self.selectednode)
-                if __debug__: print "%6.3f time to layout %s" % (time.clock()-clock2, placement.name)
+                if __debug__: print("%6.3f time to layout %s" % (time.perf_counter()-clock2, placement.name))
                 self.selectedlayoutpending = False
                 self.Refresh()
             if self.snapnode:
@@ -590,10 +590,10 @@ class MyGL(wx.glcanvas.GLCanvas):
             if self.clickmode==ClickModes.DragNode:
                 assert len(self.selected)==1
                 if self.selectedlayoutpending:
-                    if __debug__: clock2 = time.clock()
+                    if __debug__: clock2 = time.perf_counter()
                     placement = list(self.selected)[0]
                     self.selectednode = placement.layout(self.tile, self.selectednode)
-                    if __debug__: print "%6.3f time to layout %s" % (time.clock()-clock2, placement.name)
+                    if __debug__: print("%6.3f time to layout %s" % (time.perf_counter()-clock2, placement.name))
                     assert self.selectednode
                     self.selectedlayoutpending = False
                 self.Refresh()
@@ -729,7 +729,7 @@ class MyGL(wx.glcanvas.GLCanvas):
             self.SetCurrent()
 
         if log_paint:
-            clock=clock2=time.clock()
+            clock=clock2=time.perf_counter()
 
         glViewport(0, 0, *size)
         vd=self.d*size.y/size.x
@@ -742,7 +742,7 @@ class MyGL(wx.glcanvas.GLCanvas):
         # Workaround for buggy ATI drivers: Check that occlusion queries actually work
         if self.glstate.occlusion_query is None:
             if not bool(glGenQueries):
-                if log_glstate: print 'occlusion_query:\t\tno'
+                if log_glstate: print('occlusion_query:\t\tno')
                 self.glstate.occlusion_query=False
             else:
                 self.glstate.occlusion_query=hasGLExtension('GL_ARB_occlusion_query2') and GL_ANY_SAMPLES_PASSED or GL_SAMPLES_PASSED
@@ -765,9 +765,9 @@ class MyGL(wx.glcanvas.GLCanvas):
                 glEndQuery(self.glstate.occlusion_query)
                 if not glGetQueryObjectuiv(self.glstate.queries[0], GL_QUERY_RESULT):
                     self.glstate.occlusion_query=False
-                    if log_glstate: print 'occlusion_query:\t\tbroken'
+                    if log_glstate: print('occlusion_query:\t\tbroken')
                 else:
-                    if log_glstate: print 'occlusion_query:\t\tyes (%s)' % (hasGLExtension('GL_ARB_occlusion_query2') and 'GL_ANY_SAMPLES_PASSED' or 'GL_SAMPLES_PASSED')
+                    if log_glstate: print('occlusion_query:\t\tyes (%s)' % (hasGLExtension('GL_ARB_occlusion_query2') and 'GL_ANY_SAMPLES_PASSED' or 'GL_SAMPLES_PASSED'))
                 glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE)
 
         # Ground terrain
@@ -798,8 +798,8 @@ class MyGL(wx.glcanvas.GLCanvas):
         # Map imagery & background
         has_imagery = self.imagery.placements(self.d, size)	# allocate into dynamic VBO
         if log_paint:
-            print "%6.3f time to get imagery" % (time.clock()-clock2)
-            clock2=time.clock()
+            print("%6.3f time to get imagery" % (time.perf_counter()-clock2))
+            clock2=time.perf_counter()
         if self.background and self.background.islaidout():
             has_imagery = True
             if self.frame.bkgd:
@@ -823,10 +823,10 @@ class MyGL(wx.glcanvas.GLCanvas):
                 self.glstate.set_texture(None)
                 self.glstate.set_color(COL_DRAGBOX)
                 glBegin(GL_LINES)
-                for i in range(-ElevationMesh.DIVISIONS/2, ElevationMesh.DIVISIONS/2+1):
-                    glVertex3f( (ElevationMesh.DIVISIONS/2) * elev.divwidth, 0, i * elev.divheight)
-                    glVertex3f(-(ElevationMesh.DIVISIONS/2) * elev.divwidth, 0, i * elev.divheight)
-                for j in range(-ElevationMesh.DIVISIONS/2, ElevationMesh.DIVISIONS/2+1):
+                for i in range(-ElevationMesh.DIVISIONS//2, ElevationMesh.DIVISIONS//2+1):
+                    glVertex3f( (ElevationMesh.DIVISIONS//2) * elev.divwidth, 0, i * elev.divheight)
+                    glVertex3f(-(ElevationMesh.DIVISIONS//2) * elev.divwidth, 0, i * elev.divheight)
+                for j in range(-ElevationMesh.DIVISIONS//2, ElevationMesh.DIVISIONS//2+1):
                     glVertex3f(j * elev.divwidth, 0,  (ElevationMesh.DIVISIONS/2) * elev.divheight)
                     glVertex3f(j * elev.divwidth, 0, -(ElevationMesh.DIVISIONS/2) * elev.divheight)
                 glEnd()
@@ -839,7 +839,7 @@ class MyGL(wx.glcanvas.GLCanvas):
                 glEnd()
                 self.glstate.set_color(COL_UNPAINTED)
                 glBegin(GL_TRIANGLES)
-                print (self.ei,self.ej), len(elev.buckets[self.ei][self.ej]), 'tris'
+                print((self.ei,self.ej), len(elev.buckets[self.ei][self.ej]), 'tris')
                 for tri in elev.tris[elev.buckets[self.ei][self.ej]]:
                     glVertex3fv(tri['p1'])
                     glVertex3fv(tri['p2'])
@@ -876,8 +876,8 @@ class MyGL(wx.glcanvas.GLCanvas):
             self.glstate.set_depthtest(False)	# Need line to appear over terrain
             glDrawElements(GL_LINES, count, GL_UNSIGNED_INT, self.glstate.vector_indices_vbo + base*4)
         if log_paint:
-            print "%6.3f time to draw mesh" % (time.clock()-clock2)
-            clock2=time.clock()
+            print("%6.3f time to draw mesh" % (time.perf_counter()-clock2))
+            clock2=time.perf_counter()
 
         # Objects and Polygons
         placements=self.placements[self.tile]
@@ -887,8 +887,8 @@ class MyGL(wx.glcanvas.GLCanvas):
         # Draw clutter with dynamic geometry
         self.vertexcache.buckets.draw(self.glstate, self.frame.bkgd and set() or self.selected, self.aptdata, has_imagery, prefs.imageryopacity)	# background image is always drawn with its own opacity setting
         if log_paint:
-            print "%6.3f time to draw dynamic" % (time.clock()-clock2)
-            clock2=time.clock()
+            print("%6.3f time to draw dynamic" % (time.perf_counter()-clock2))
+            clock2=time.perf_counter()
 
         # Draw clutter with static geometry (ignoring layer ordering since it doesn't really matter so much for Objects)
         self.glstate.set_instance(self.vertexcache)
@@ -908,7 +908,7 @@ class MyGL(wx.glcanvas.GLCanvas):
                 for o in self.selected: selected.update(o.placements)	# include children
             else:
                 glVertexAttrib1f(self.glstate.instanced_selected_pos, 0)
-            for objdef in self.defs.values():	# benefit of sorting by texture would be marginal
+            for objdef in list(self.defs.values()):	# benefit of sorting by texture would be marginal
                 objdef.draw_instanced(self.glstate, selected)
             glDisableVertexAttribArray(self.glstate.instanced_transform_pos)
             glDisableVertexAttribArray(self.glstate.instanced_selected_pos)
@@ -918,7 +918,7 @@ class MyGL(wx.glcanvas.GLCanvas):
             selected = self.selected.copy()
             if selected:
                 for o in self.selected: selected.update(o.placements)	# include children
-            for objdef in self.defs.values():	# benefit of sorting by texture would be marginal
+            for objdef in list(self.defs.values()):	# benefit of sorting by texture would be marginal
                 objdef.draw_instanced(self.glstate, selected)
             if self.glstate.shaders:
                 glUniform4f(self.glstate.transform_pos, *zeros(4,float32))	# drawing Objects alters the matrix
@@ -926,8 +926,8 @@ class MyGL(wx.glcanvas.GLCanvas):
                 glLoadIdentity()	# Drawing Objects alters the matrix
                 glMatrixMode(GL_PROJECTION)
         if log_paint:
-            print "%6.3f time to draw static" % (time.clock()-clock2)
-            clock2=time.clock()
+            print("%6.3f time to draw static" % (time.perf_counter()-clock2))
+            clock2=time.perf_counter()
 
         # Overlays
         self.glstate.set_texture(None)	# resets shader
@@ -965,7 +965,7 @@ class MyGL(wx.glcanvas.GLCanvas):
 
             # drag box
             if self.clickmode==ClickModes.DragBox:
-                if __debug__: print "drag"
+                if __debug__: print("drag")
                 self.glstate.set_color(COL_DRAGBOX)
                 x0=float(self.clickpos[0]*2)/size.x-1
                 y0=1-float(self.clickpos[1]*2)/size.y
@@ -997,7 +997,7 @@ class MyGL(wx.glcanvas.GLCanvas):
         glLoadMatrixd(self.glstate.proj)	# Restore state for unproject
         self.glstate.set_poly(False)
 
-        if log_paint: print "%6.3f time in OnPaint" % (time.clock()-clock)
+        if log_paint: print("%6.3f time in OnPaint" % (time.perf_counter()-clock))
 
         # Display
         self.SwapBuffers()
@@ -1007,10 +1007,10 @@ class MyGL(wx.glcanvas.GLCanvas):
 
 
     def select(self):
-        if __debug__: print "sel"
+        if __debug__: print("sel")
         #if not self.currentobjects():
         #    self.selections=[]	# Can't remember
-        if __debug__: clock=time.clock()
+        if __debug__: clock=time.perf_counter()
         size = self.GetClientSize()
         if self.clickmode==ClickModes.DragBox:
             proj = self.glstate.pickmatrix((self.clickpos[0]+self.mousenow[0])/2, size[1]-1-(self.clickpos[1]+self.mousenow[1])/2,
@@ -1034,7 +1034,7 @@ class MyGL(wx.glcanvas.GLCanvas):
                 (self.selectednode, self.selectedhandle) = selected
                 self.clickmode = ClickModes.DragNode
                 self.selectedlayoutpending = False
-                if __debug__: print "%6.3f time in select" %(time.clock()-clock)
+                if __debug__: print("%6.3f time in select" %(time.perf_counter()-clock))
                 self.frame.ShowSel()
                 return
         self.selectednode = self.selectedhandle = None
@@ -1048,7 +1048,7 @@ class MyGL(wx.glcanvas.GLCanvas):
         self.glstate.set_cull(False)			# Enable selection of "invisible" faces
         selections = set()
         lookup = []
-        objdefs = (not self.locked&Locked.OBJ) and [objdef for objdef in self.defs.values() if isinstance(objdef,ObjectDef)] or []
+        objdefs = (not self.locked&Locked.OBJ) and [objdef for objdef in list(self.defs.values()) if isinstance(objdef,ObjectDef)] or []
 
         if self.glstate.occlusion_query:
             needed = sum([len(objdef.instances) for objdef in objdefs]) + len(placements)	# upper limit
@@ -1070,13 +1070,13 @@ class MyGL(wx.glcanvas.GLCanvas):
         else:
             glLoadIdentity()	# Drawing Objects alters the matrix
             glMatrixMode(GL_PROJECTION)
-        if __debug__: print "%6.3f time to issue instance" %(time.clock()-clock)
+        if __debug__: print("%6.3f time to issue instance" %(time.perf_counter()-clock))
 
         self.glstate.set_dynamic(self.vertexcache)
         for p in placements:
             if not p.definition.type & self.locked:
                 p.pick_dynamic(self.glstate, lookup)
-        if __debug__: print "%6.3f time to issue dynamic" %(time.clock()-clock)
+        if __debug__: print("%6.3f time to issue dynamic" %(time.perf_counter()-clock))
 
         # Now check for selections
         if self.glstate.occlusion_query:
@@ -1090,7 +1090,7 @@ class MyGL(wx.glcanvas.GLCanvas):
                     selections.add(lookup[int(name)])
             except:	# overflow
                 if __debug__: print_exc()
-        if __debug__: print "%6.3f time to check queries" %(time.clock()-clock)
+        if __debug__: print("%6.3f time to check queries" %(time.perf_counter()-clock))
 
 	# promote children and filter out navaids
         selections = set([placement.parent or placement for placement in selections]).difference(self.navaidplacements[self.tile])
@@ -1142,7 +1142,7 @@ class MyGL(wx.glcanvas.GLCanvas):
                 else:
                     self.selected=set(list(selections)[:1])
         self.selections=selections
-        if __debug__: print "%6.3f time in select" %(time.clock()-clock)
+        if __debug__: print("%6.3f time in select" %(time.perf_counter()-clock))
 
         self.Refresh()
         self.frame.ShowSel()
@@ -1219,7 +1219,7 @@ class MyGL(wx.glcanvas.GLCanvas):
             self.background.singlewinding = self.background.fixednodes = True
             self.background.canbezier = False
             for i in range(len(self.background.nodes[0])):
-                self.background.nodes[0][i].rest = [(i+1)/2%2,i/2]	# assign UVs
+                self.background.nodes[0][i].rest = [(i+1)//2%2,i//2]	# assign UVs
 
         if self.background.name!=backgroundfile:
             self.background.name=backgroundfile
@@ -1250,7 +1250,7 @@ class MyGL(wx.glcanvas.GLCanvas):
             if __debug__: print_exc()
             myMessageBox("Can't read " + name, 'Cannot add this object.', wx.ICON_ERROR|wx.OK, self.frame)
             return False
-        if __debug__: print "add", placement
+        if __debug__: print("add", placement)
             
         if not placement.load(self.lookup, self.defs, self.vertexcache):
             myMessageBox("Can't read " + name, 'Cannot add this object.', wx.ICON_ERROR|wx.OK, self.frame)
@@ -1265,7 +1265,7 @@ class MyGL(wx.glcanvas.GLCanvas):
                 placement.singlewinding = placement.fixednodes = True
                 placement.canbezier = False
                 for i in range(4):
-                    placement.nodes[0][i].rest = [(i+1)/2%2, i/2]	# ST coords
+                    placement.nodes[0][i].rest = [(i+1)//2%2, i//2]	# ST coords
             else:
                 placement.canbezier = True
                 
@@ -1280,7 +1280,7 @@ class MyGL(wx.glcanvas.GLCanvas):
         self.frame.ShowSel()
 
         if texerr:
-            myMessageBox(u"%s: %s" % texerr, "Can't read texture.", wx.ICON_INFORMATION|wx.OK, self.frame)
+            myMessageBox("%s: %s" % texerr, "Can't read texture.", wx.ICON_INFORMATION|wx.OK, self.frame)
 
         return True
 
@@ -1334,9 +1334,9 @@ class MyGL(wx.glcanvas.GLCanvas):
                 newundo=UndoEntry(self.tile, UndoEntry.MOVE, [(self.placements[self.tile].index(placement), placement.clone())])
                 if not (self.undostack and self.undostack[-1].equals(newundo)):
                     self.undostack.append(newundo)
-            if __debug__: clock2 = time.clock()
+            if __debug__: clock2 = time.perf_counter()
             self.selectednode=placement.movenode(self.selectednode, dlat, dlon, dparam, self.tile, False)
-            if __debug__: print "%6.3f time to layout %s" % (time.clock()-clock2, placement.name)
+            if __debug__: print("%6.3f time to layout %s" % (time.perf_counter()-clock2, placement.name))
             assert self.selectednode
         else:
             moved=[]
@@ -1344,9 +1344,9 @@ class MyGL(wx.glcanvas.GLCanvas):
             for placement in self.selected:
                 if not self.frame.bkgd:	# No undo for background image
                     moved.append((placements.index(placement), placement.clone()))
-                if __debug__: clock2 = time.clock()
+                if __debug__: clock2 = time.perf_counter()
                 placement.move(dlat, dlon, dhdg, dparam, loc, self.tile)
-                if __debug__: print "%6.3f time to layout %s" % (time.clock()-clock2, placement.name)
+                if __debug__: print("%6.3f time to layout %s" % (time.perf_counter()-clock2, placement.name))
             if moved:
                 newundo=UndoEntry(self.tile, UndoEntry.MOVE, moved)
                 if not (self.undostack and self.undostack[-1].equals(newundo)):
@@ -1436,11 +1436,9 @@ class MyGL(wx.glcanvas.GLCanvas):
         for path in dsfdirs:
             if not glob(path): continue
             pathlen=len(glob(path)[0])+1
-            thisdsfs=glob(join(path, '*', gnavdata, "%+02d0%+03d0" % (int(self.tile[0]/10), int(self.tile[1]/10)), "%+03d%+04d.[dD][sS][fF]" % (self.tile[0], self.tile[1])))
+            thisdsfs=glob(join(path, '*', gnavdata, "%+02d0%+03d0" % (self.tile[0]//10, self.tile[1]//10), "%+03d%+04d.[dD][sS][fF]" % (self.tile[0], self.tile[1])))
             # asciibetical, except global is last
-            thisdsfs.sort(lambda x,y: ((x[pathlen:].lower().startswith('-global ') and 1) or
-                                       (y[pathlen:].lower().startswith('-global ') and -1) or
-                                       cmp(x,y)))
+            thisdsfs.sort(key=lambda x: (x[pathlen:].lower().startswith('-global '), x))
             dsfs += thisdsfs
 
         gc.disable()	# work round http://bugs.python.org/issue4074 on Python<2.7
@@ -1626,7 +1624,7 @@ class MyGL(wx.glcanvas.GLCanvas):
 
         # load networks - have to do this every reload since texcache has been reset
         if netdefs:
-            for netdef in self.netdefs.values():
+            for netdef in list(self.netdefs.values()):
                 self.defs[netdef.name] = NetworkDef(netdef, self.vertexcache, self.lookup, self.defs)
 
         if placements!=None:
@@ -1634,7 +1632,7 @@ class MyGL(wx.glcanvas.GLCanvas):
         else:
             # invalidate all allocations (note: navaids just get trashed and re-loaded as required)
             self.unsorted = self.placements
-            for placements in self.placements.values():
+            for placements in list(self.placements.values()):
                 for placement in placements:
                     placement.clearlayout()
         self.placements={}
@@ -1648,14 +1646,14 @@ class MyGL(wx.glcanvas.GLCanvas):
         self.locked=0		# reset locked on loading new
 
         if __debug__:
-            print "Frame:\t%s"  % self.frame.GetId()
-            print "Toolb:\t%s"  % self.frame.toolbar.GetId()
-            print "Parent:\t%s" % self.parent.GetId()
-            print "Split:\t%s"  % self.frame.splitter.GetId()
-            print "MyGL:\t%s"   % self.GetId()
-            print "Palett:\t%s" % self.frame.palette.GetId()
+            print("Frame:\t%s"  % self.frame.GetId())
+            print("Toolb:\t%s"  % self.frame.toolbar.GetId())
+            print("Parent:\t%s" % self.parent.GetId())
+            print("Split:\t%s"  % self.frame.splitter.GetId())
+            print("MyGL:\t%s"   % self.GetId())
+            print("Palett:\t%s" % self.frame.palette.GetId())
             if 'GetChoiceCtrl' in dir(self.frame.palette):
-                print "Choice:\t%s" %self.frame.palette.GetChoiceCtrl().GetId()
+                print("Choice:\t%s" %self.frame.palette.GetChoiceCtrl().GetId())
 
 
     def goto(self, latlon, hdg=None, elev=None, dist=None):
@@ -1680,7 +1678,7 @@ class MyGL(wx.glcanvas.GLCanvas):
             self.tile=newtile
             self.vertexcache.flush()	# clear VBOs
             # forget all instance VBO allocations
-            for Def in self.defs.values(): Def.flush()
+            for Def in list(self.defs.values()): Def.flush()
             self.selections=set()
 
             progress=wx.ProgressDialog('Loading', 'Terrain', 16, self.frame)
@@ -1690,17 +1688,17 @@ class MyGL(wx.glcanvas.GLCanvas):
             progress.Update(1, 'Terrain textures')
             try:
                 self.vertexcache.getMesh(newtile)	# allocates into VBO
-            except EnvironmentError, e:
+            except EnvironmentError as e:
                 if __debug__: print_exc()
                 if e.filename:
-                    errdsf=u"%s: %s" % (e.filename, e.strerror)
+                    errdsf="%s: %s" % (e.filename, e.strerror)
                 else:
-                    errdsf=unicode(e)
+                    errdsf=str(e)
                 self.vertexcache.loadFallbackMesh(newtile)
                 self.vertexcache.getMesh(newtile)
             except:
                 if __debug__: print_exc()
-                errdsf=unicode(exc_info()[1])
+                errdsf=str(exc_info()[1])
                 self.vertexcache.loadFallbackMesh(newtile)
                 self.vertexcache.getMesh(newtile)
 
@@ -1708,52 +1706,52 @@ class MyGL(wx.glcanvas.GLCanvas):
 
             if prefs.options&Prefs.ELEVATION!=self.options&Prefs.ELEVATION:
                 # Elevation preference chaged - clear all layout (other than airports)
-                for placements in self.placements.values() + self.navaidplacements.values():
+                for placements in list(self.placements.values()) + list(self.navaidplacements.values()):
                     for placement in placements:
                         placement.clearlayout()
             else:
                 # Just a new tile - forget all dynamic VBO allocation
-                for placements in self.placements.values() + self.navaidplacements.values():
+                for placements in list(self.placements.values()) + list(self.navaidplacements.values()):
                     for placement in placements:
                         placement.flush()
                 
             # load placements
             progress.Update(3, 'Objects')
             if newtile in self.unsorted:
-                if log_load: clock=time.clock()	# Processor time
+                if log_load: clock=time.perf_counter()	# Processor time
                 placements = self.placements[newtile] = self.unsorted.pop(newtile)
                 # Limit progress dialog to 10 updates
-                p=len(placements)/10+1
+                p=len(placements)//10+1
                 n=0
                 i=0
                 for i in range(len(placements)):
                     if i==n:
-                        progress.Update(3+i/p, 'Objects')
+                        progress.Update(3+i//p, 'Objects')
                         n+=p
                     placement=placements[i]
 
                     # Silently correct virtual names' cases
                     if placement.name not in self.lookup:
-                        for existing in self.lookup.keys():
+                        for existing in list(self.lookup.keys()):
                             if placement.name.lower()==existing.lower():
                                 placement.name=existing
                                 break
 
                     #if __debug__: print placement.name
                     if not placement.load(self.lookup, self.defs, self.vertexcache, True) and placement.name not in errobjs:
-                        if __debug__: print "Bad", placement.name
+                        if __debug__: print("Bad", placement.name)
                         errobjs.append(placement.name)
                         self.frame.palette.markbad(placement.name)
 
                     if placement.definition.texerr:
-                        s=u"%s: %s" % placement.definition.texerr
+                        s="%s: %s" % placement.definition.texerr
                         if not s in errtexs: errtexs.append(s)
                         
                     if not placement.islaidout():
-                        if __debug__: clock2 = time.clock()
+                        if __debug__: clock2 = time.perf_counter()
                         placement.layout(newtile)
-                        if __debug__: print "%6.3f time to layout %s" % (time.clock()-clock2, placement.name)
-                if log_load: print "%6.3f time in load&layout" % (time.clock()-clock)
+                        if __debug__: print("%6.3f time to layout %s" % (time.perf_counter()-clock2, placement.name))
+                if log_load: print("%6.3f time in load&layout" % (time.perf_counter()-clock))
             elif newtile not in self.placements:
                 self.placements[newtile]=[]
             else:
@@ -1765,9 +1763,9 @@ class MyGL(wx.glcanvas.GLCanvas):
             progress.Update(13, 'Airports')
             key=(newtile[0],newtile[1],prefs.options&Prefs.ELEVATION)
             if key not in self.runways:
-                if log_load: clock=time.clock()	# Processor time
+                if log_load: clock=time.perf_counter()	# Processor time
                 (self.runways[key], self.codes[newtile]) = layoutApt(newtile, self.aptdatfile, self.airports, self.vertexcache.getElevationMesh(newtile))
-                if log_load: print "%6.3f time in runways" % (time.clock()-clock)
+                if log_load: print("%6.3f time in runways" % (time.perf_counter()-clock))
             (varray,shoulderlen,taxiwaylen,runwaylen,marray,mindices) = self.runways[key]
             self.aptdata = {}
             if shoulderlen:
@@ -1789,7 +1787,7 @@ class MyGL(wx.glcanvas.GLCanvas):
             progress.Update(14, 'Navaids')
             assert self.tile==newtile
             if self.tile not in self.navaidplacements:
-                if __debug__: clock=time.clock()	# Processor time
+                if __debug__: clock=time.perf_counter()	# Processor time
                 objs={2:  'lib/airport/NAVAIDS/NDB_3.obj',
                       3:  'lib/airport/NAVAIDS/VOR.obj',
                       4:  'lib/airport/NAVAIDS/ILS.obj',
@@ -1826,16 +1824,16 @@ class MyGL(wx.glcanvas.GLCanvas):
                             for (xinc,zinc) in seq:
                                 placement=Object(objs[i], lat, lon, hdg)
                                 if not placement.load(self.lookup, self.defs, self.vertexcache, False):
-                                    if __debug__: print "Missing navaid %s" % objs[i]
+                                    if __debug__: print("Missing navaid %s" % objs[i])
                                 else:
-                                    if __debug__: clock2 = time.clock()
+                                    if __debug__: clock2 = time.perf_counter()
                                     x,z=placement.position(self.tile, lat, lon)
                                     placement.layout(self.tile, x+xinc*coshdg-zinc*sinhdg, None, z+xinc*sinhdg+zinc*coshdg)
-                                    if __debug__: print "%6.3f time to layout %s" % (time.clock()-clock2, placement.name)
+                                    if __debug__: print("%6.3f time to layout %s" % (time.perf_counter()-clock2, placement.name))
                                     placements.append(placement)
-                        elif __debug__: print "Missing navaid type %d" % i
+                        elif __debug__: print("Missing navaid type %d" % i)
                 self.navaidplacements[self.tile]=placements
-                if __debug__: print "%6.3f time in navaids" % (time.clock()-clock)
+                if __debug__: print("%6.3f time in navaids" % (time.perf_counter()-clock))
             else:
                 # This tile has been previously viewed - placements are already loaded
                 for placement in self.navaidplacements[newtile]:
@@ -1859,7 +1857,7 @@ class MyGL(wx.glcanvas.GLCanvas):
                     glRasterPos3f(x, elev.height(x,z), z)
                     code=code.encode('latin1', 'replace')
                     for c in code:
-                        glBitmap(8,13, 16,6, 8,0, fixed8x13[ord(c)])
+                        glBitmap(8,13, 16,6, 8,0, fixed8x13[c])
                 glEndList()
 
             # Background image - always recalc since may span multiple tiles
@@ -1905,6 +1903,13 @@ class MyGL(wx.glcanvas.GLCanvas):
     def exit(self):
         # closing down
         self.imagery.exit()
+        # Free VBOs while GL context is alive, else PyOpenGL complains during interpreter shutdown
+        if self.glstate:
+            self.SetCurrent(self.context)
+            vbos = [self.glstate.instance_vbo, self.glstate.vector_vbo, self.glstate.vector_indices_vbo, self.glstate.dynamic_vbo, self.glstate.selected_vbo]
+            vbos += [d.transform_vbo for d in self.defs.values() if hasattr(d, 'transform_vbo')]
+            for v in vbos:
+                v.delete()
 
     def getlocalloc(self, mx, my):
         if not self.valid: raise Exception        # MouseWheel can happen under MessageBox
@@ -1978,9 +1983,10 @@ gluTessCallback(tess, GLU_TESS_COMBINE,      tesscombine)
 gluTessCallback(tess, GLU_TESS_EDGE_FLAG,    tessedge)	# no strips
 
 
-def csgtvertex((location,ismesh,uv), varray):
+def csgtvertex(xxx_todo_changeme, varray):
     #assert len(location)==3, location
     #assert len(uv)==2, uv
+    (location,ismesh,uv) = xxx_todo_changeme
     varray.append(location+uv)
 
 def csgtcombine(coords, vertex, weight):

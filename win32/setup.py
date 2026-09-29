@@ -1,6 +1,6 @@
 #!/usr/bin/python
 
-from distutils.core import setup
+from setuptools import setup
 from os import getcwd, listdir, name
 from os.path import join
 from glob import glob
@@ -13,7 +13,6 @@ import numpy	# pull in dependencies
 import platform
 win64 = (platform.architecture()[0]=='64bit')
 cpu = win64 and 'amd64' or 'x86'
-crt = 'Microsoft.VC90.CRT.'+cpu
 
 import sys
 sys.path.insert(0, getcwd())
@@ -31,7 +30,7 @@ manifest='''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         />
         <description>DSF overlay editor.</description>
         <asmv3:application>
-                <asmv3:windowsSettings xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">'
+                <asmv3:windowsSettings xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">
                         <dpiAware>true</dpiAware>
                 </asmv3:windowsSettings>
         </asmv3:application>
@@ -47,18 +46,6 @@ manifest='''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                         />
                 </dependentAssembly>
         </dependency>
-        <dependency>
-                <dependentAssembly>
-                        <assemblyIdentity
-                                type="win32"
-                                name="Microsoft.VC90.CRT"
-                                version="9.0.30729.4940"
-                                processorArchitecture="{CPU}"
-                                publicKeyToken="1fc8b3b9a1e18e3b"
-                                language="*"
-                        />
-                </dependentAssembly>
-        </dependency>
 </assembly>
 '''.format(APPNAME=appname, APPVERSION=appversion, CPU=cpu)
 
@@ -66,24 +53,16 @@ manifest='''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 if sys.platform=='win32':
     # http://www.py2exe.org/  Invoke with: setup.py py2exe
     import py2exe
-    platdata=[('win32',
-               ['win32/DSFTool.exe',
-                ]),
-              ('Microsoft.VC90.CRT',
-               ['win32/'+crt+'/Microsoft.VC90.CRT.manifest',
-                'win32/'+crt+'/msvcp90.dll',
-                'win32/'+crt+'/msvcr90.dll'
-                ]),
-              ]
+    platdata=[('win32', ['win32/DSFTool.exe'])]
     # Substitute Macisms in documentation
-    hin = open('Resources/OverlayEditor.html', 'rU')
+    hin = open('Resources/OverlayEditor.html', 'r')
     hout = open(join(gettempdir(),'OverlayEditor.html'), 'wt')
     subs = { 'Cmd':     'Ctrl',
              '&#8598;': 'Home',
              '&#8600;': 'End',
              '&nbsp;&#8670;&nbsp;': 'PageUp',
              '&nbsp;&#8671;&nbsp;': 'PageDn' }
-    regex = re.compile("(%s)" % "|".join(map(re.escape, subs.keys())))
+    regex = re.compile("(%s)" % "|".join(map(re.escape, list(subs.keys()))))
     for line in hin:
         hout.write(regex.sub(lambda mo: subs[mo.string[mo.start():mo.end()]], line) +'\n')
     hin.close()

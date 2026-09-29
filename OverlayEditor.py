@@ -9,12 +9,13 @@ from os import chdir, environ, getenv, listdir, mkdir, walk
 from os.path import abspath, basename, curdir, dirname, exists, expanduser, isdir, join, normpath, pardir, sep, splitext
 import sys	# for path
 from sys import exit, argv, executable, exc_info, platform, version_info
+from functools import reduce
 if __debug__:
     import time
     from traceback import print_exc
 
 if platform.lower().startswith('linux') and not getenv("DISPLAY"):
-    print "Can't run: DISPLAY is not set"
+    print("Can't run: DISPLAY is not set")
     exit(1)
 
 # Path validation
@@ -32,9 +33,9 @@ try:
     import wx
 except:
     if __debug__: print_exc()
-    import Tkinter, tkMessageBox
-    Tkinter.Tk().withdraw()
-    tkMessageBox.showerror("Error", "wxPython is not installed.\nThis application requires wxPython 2.8 or later.")
+    import tkinter, tkinter.messagebox
+    tkinter.Tk().withdraw()
+    tkinter.messagebox.showerror("Error", "wxPython is not installed.\nThis application requires wxPython Phoenix 4.2 or later.")
     exit(1)
 
 try:
@@ -64,9 +65,9 @@ try:
         import OpenGL.arrays.strings
 except:
     if __debug__: print_exc()
-    import Tkinter, tkMessageBox
-    Tkinter.Tk().withdraw()
-    tkMessageBox.showerror("Error", "PyOpenGL is not installed.\nThis application\nrequires PyOpenGL 3.0.1 or later.")
+    import tkinter, tkinter.messagebox
+    tkinter.Tk().withdraw()
+    tkinter.messagebox.showerror("Error", "PyOpenGL is not installed.\nThis application\nrequires PyOpenGL 3.0.1 or later.")
     exit(1)
 
 if not __debug__:
@@ -91,7 +92,7 @@ else:
 if not 'startfile' in dir(os):
     import types
     # Causes problems under py2exe & not needed
-    from urllib import quote
+    from urllib.parse import quote
     import webbrowser
 
 from apt import scanApt, readApt, readNav
@@ -138,27 +139,27 @@ class myListBox(wx.VListBox):
 
         self.height=self.indent=1	# need something
         self.choices=choices
-        self.actfg = platform=='darwin' and wx.Colour(255,255,255) or wx.SystemSettings_GetColour(wx.SYS_COLOUR_HIGHLIGHTTEXT)
-        self.inafg = wx.SystemSettings_GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+        self.actfg = platform=='darwin' and wx.Colour(255,255,255) or wx.SystemSettings.GetColour(wx.SYS_COLOUR_HIGHLIGHTTEXT)
+        self.inafg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
         self.hasfocus = False
         if platform=='win32' or platform.startswith('linux'):
-            self.font=wx.SystemSettings_GetFont(wx.SYS_DEFAULT_GUI_FONT)
+            self.font=wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
         else:
             self.font=None	# default font is OK on wxMac 2.5
 
         wx.VListBox.__init__(self, parent, id, style=style)
 
         (x,self.height)=self.GetTextExtent("M")
-        self.indent=self.height/2	# Compromise between Mac & Windows
+        self.indent=self.height//2	# Compromise between Mac & Windows
         self.SetItemCount(len(choices))
         self.sel=''
         self.timer=wx.Timer(self, wx.ID_ANY)
-        wx.EVT_SET_FOCUS(self, self.OnSetFocus)
-        wx.EVT_KILL_FOCUS(self, self.OnKillFocus)
-        wx.EVT_CHAR(self, self.OnChar)
+        self.Bind(wx.EVT_SET_FOCUS, self.OnSetFocus)
+        self.Bind(wx.EVT_KILL_FOCUS, self.OnKillFocus)
+        self.Bind(wx.EVT_CHAR, self.OnChar)
         if platform!='win32':	# Nav handled natively in 2.6
-            wx.EVT_KEY_DOWN(self, self.OnKeyDown)
-        wx.EVT_TIMER(self, self.timer.GetId(), self.OnTimer)
+            self.Bind(wx.EVT_KEY_DOWN, self.OnKeyDown)
+        self.Bind(wx.EVT_TIMER, self.OnTimer, id = self.timer.GetId())
 
     def OnSetFocus(self, event):
         self.timer.Stop()
@@ -212,11 +213,11 @@ class myListBox(wx.VListBox):
         elif event.GetKeyCode() in [wx.WXK_PAGEUP, wx.WXK_PRIOR, wx.WXK_NUMPAD_PAGEUP, wx.WXK_NUMPAD_PRIOR]:
             self.ScrollPages(-1)
             self.SetSelection(max(0,
-                                  self.GetSelection()-self.GetClientSize().y/self.height))
+                                  self.GetSelection()-self.GetClientSize().y//self.height))
         elif event.GetKeyCode() in [wx.WXK_PAGEDOWN, wx.WXK_NEXT, wx.WXK_NUMPAD_PAGEDOWN, wx.WXK_NUMPAD_NEXT]:
             self.ScrollPages(1)
             self.SetSelection(min(len(self.choices)-1,
-                                  self.GetSelection()+self.GetClientSize().y/self.height))
+                                  self.GetSelection()+self.GetClientSize().y//self.height))
         else:
             event.Skip()	# maybe generate char
             return
@@ -274,13 +275,13 @@ class GotoDialog(wx.Dialog):
 
         self.aptcode={}
         self.aptname={}
-        for code, stuff in airports.iteritems():
+        for code, stuff in airports.items():
             (name, loc, run)=stuff
             self.aptcode['%s - %s' % (code, name)]=loc
             self.aptname['%s - %s' % (name, code)]=loc
 
         wx.Dialog.__init__(self, parent, wx.ID_ANY, "Go to")
-        wx.EVT_CLOSE(self, self.OnClose)
+        self.Bind(wx.EVT_CLOSE, self.OnClose)
 
         grid1=wx.FlexGridSizer(0, 2, 0, 0)
         grid1.AddGrowableCol(1,1)
@@ -290,26 +291,26 @@ class GotoDialog(wx.Dialog):
                                  wx.VERTICAL)
         box3 = wx.StaticBoxSizer(wx.StaticBox(self, -1, "Location"),
                                  wx.VERTICAL)
-        choices=self.aptname.keys()
+        choices=list(self.aptname.keys())
         sortfolded(choices)
         self.list1=myListBox(self,wx.ID_ANY, style=wx.LB_SINGLE, choices=choices)
         box1.Add(self.list1, 1, wx.ALL|wx.EXPAND, pad)
         grid1.Add(box1, 0, wx.TOP|wx.LEFT|wx.BOTTOM, 14) #
         (x,y)=self.list1.GetTextExtent("[H] Delray Community Hosp Emergency Helist - 48FD")	# Maybe longest string
-        x+=wx.SystemSettings_GetMetric(wx.SYS_VSCROLL_X)+8
+        x+=wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X)+8
         self.list1.SetMinSize((x,16*y))
-        wx.EVT_LISTBOX(self, self.list1.GetId(), self.OnName)
-        wx.EVT_SET_FOCUS(self.list1, self.OnName)
+        self.Bind(wx.EVT_LISTBOX, self.OnName, id = self.list1.GetId())
+        self.list1.Bind(wx.EVT_SET_FOCUS, self.OnName)
         
-        choices=self.aptcode.keys()
+        choices=list(self.aptcode.keys())
         sortfolded(choices)
         self.list2=myListBox(self,wx.ID_ANY, style=wx.LB_SINGLE,choices=choices)
         #grid1.Add(self.list2, 1, wx.ALIGN_CENTER_VERTICAL|wx.ALL|wx.EXPAND, pad)
         box2.Add(self.list2, 1, wx.ALL|wx.EXPAND, pad)
         grid1.Add(box2, 0, wx.ALL, 14) #
         self.list2.SetMinSize((x,16*y))
-        wx.EVT_LISTBOX(self, self.list2.GetId(), self.OnCode)
-        wx.EVT_SET_FOCUS(self.list2, self.OnCode)
+        self.Bind(wx.EVT_LISTBOX, self.OnCode, id = self.list2.GetId())
+        self.list2.Bind(wx.EVT_SET_FOCUS, self.OnCode)
 
         locbox=wx.GridSizer(0, 2, 6, 6)
         self.lat = wx.TextCtrl(self, -1)
@@ -319,14 +320,14 @@ class GotoDialog(wx.Dialog):
         locbox.Add(wx.StaticText(self, -1, '  Longitude:'), 1, wx.ALIGN_CENTER_VERTICAL|wx.ALIGN_LEFT|wx.ALL, pad)
         locbox.Add(self.lon, 1, wx.BOTTOM|wx.RIGHT|wx.EXPAND, pad)
         box3.Add(locbox, 1, wx.ALL|wx.EXPAND, pad)
-        wx.EVT_TEXT(self, self.lat.GetId(), self.OnLoc)	# wxPython doesn't (yet) support FloatingPointValidator
-        wx.EVT_TEXT(self, self.lon.GetId(), self.OnLoc)
+        self.Bind(wx.EVT_TEXT, self.OnLoc, id = self.lat.GetId())	# wxPython doesn't (yet) support FloatingPointValidator
+        self.Bind(wx.EVT_TEXT, self.OnLoc, id = self.lon.GetId())
         grid1.Add(box3, 0, wx.LEFT|wx.BOTTOM|wx.EXPAND, 14)
         
         box4=myCreateStdDialogButtonSizer(self, wx.OK|wx.CANCEL)
         self.ok=self.FindWindowById(wx.ID_OK)
         self.ok.Disable()
-        wx.EVT_BUTTON(self, wx.ID_OK, self.OnClose)
+        self.Bind(wx.EVT_BUTTON, self.OnClose, id = wx.ID_OK)
         grid1.Add(box4, 1, wx.ALL|wx.ALIGN_RIGHT|wx.ALIGN_BOTTOM, 14)
         self.SetSizerAndFit(grid1)
 
@@ -408,7 +409,7 @@ class PreferencesDialog(wx.Dialog):
 
         box2 = wx.BoxSizer()
         box0.Add(box2, 0, wx.ALL|wx.EXPAND, pad)
-        self.latlon = wx.RadioBox(self, -1, "Latitude && Longitude", style=wx.VERTICAL, choices=["Decimal", u"dd\u00B0mm\u2032ss\u2033"])
+        self.latlon = wx.RadioBox(self, -1, "Latitude && Longitude", style=wx.VERTICAL, choices=["Decimal", "dd\u00B0mm\u2032ss\u2033"])
         if prefs.options&Prefs.DMS: self.latlon.SetSelection(1)
         box2.Add(self.latlon, 1, wx.RIGHT|wx.EXPAND, pad)
 
@@ -419,7 +420,7 @@ class PreferencesDialog(wx.Dialog):
         box5=myCreateStdDialogButtonSizer(self, wx.OK|wx.CANCEL)
         box0.Add(box5, 0, wx.ALL|wx.EXPAND, pad)
 
-        wx.EVT_BUTTON(self, browsebtn.GetId(), self.OnBrowse)
+        self.Bind(wx.EVT_BUTTON, self.OnBrowse, id = browsebtn.GetId())
         self.SetSizerAndFit(outersizer)
 
     def OnBrowse(self, event):
@@ -472,13 +473,13 @@ class BackgroundDialog(wx.Frame):
         sizer.Add(sizer1, 0, wx.ALL|wx.EXPAND, pad+pad)
         self.imgnone = wx.RadioButton(panel, -1, 'None', style=wx.RB_GROUP)
         self.imgnone.SetValue(prefs.imageryprovider not in ['Bing','ArcGIS','Mapbox'])
-        self.imgbing = wx.RadioButton(panel, -1, u'Microsoft Bing\u2122 ')
+        self.imgbing = wx.RadioButton(panel, -1, 'Microsoft Bing\u2122 ')
         self.imgbing.SetValue(prefs.imageryprovider=='Bing')
         bingtou = wx.HyperlinkCtrl(panel, -1, 'Terms of Use', 'https://www.microsoft.com/maps/assets/docs/terms.aspx')
-        self.imgarcgis = wx.RadioButton(panel, -1, u'ESRI ArcGIS Online ')
+        self.imgarcgis = wx.RadioButton(panel, -1, 'ESRI ArcGIS Online ')
         self.imgarcgis.SetValue(prefs.imageryprovider=='ArcGIS')
         arcgistou = wx.HyperlinkCtrl(panel, -1, 'Terms of Use', 'http://www.esri.com/legal')
-        self.imgmapbox = wx.RadioButton(panel, -1, u'Mapbox OpenStreetMap ')
+        self.imgmapbox = wx.RadioButton(panel, -1, 'Mapbox OpenStreetMap ')
         self.imgmapbox.SetValue(prefs.imageryprovider=='Mapbox')
         mapboxtou = wx.HyperlinkCtrl(panel, -1, 'About', 'https://www.mapbox.com/about/maps/')
         sizer11 = wx.FlexGridSizer(4, 3, pad, pad)
@@ -524,17 +525,17 @@ class BackgroundDialog(wx.Frame):
 
         self.SetSizerAndFit(outersizer)
 
-        wx.EVT_RADIOBUTTON(self, self.imgnone.GetId(), self.OnUpdate)
-        wx.EVT_RADIOBUTTON(self, self.imgbing.GetId(), self.OnUpdate)
-        wx.EVT_RADIOBUTTON(self, self.imgarcgis.GetId(), self.OnUpdate)
-        wx.EVT_RADIOBUTTON(self, self.imgmapbox.GetId(), self.OnUpdate)
-        wx.EVT_BUTTON(self, self.clearbtn.GetId(), self.OnClear)
-        wx.EVT_BUTTON(self, self.browsebtn.GetId(), self.OnBrowse)
-        wx.EVT_SCROLL_THUMBRELEASE(self, self.OnUpdate)
-        wx.EVT_SCROLL_CHANGED(self, self.OnUpdate)	# for keyboard changes on Windows
-        wx.EVT_BUTTON(self, wx.ID_OK, self.OnClose)
-        wx.EVT_BUTTON(self, wx.ID_CANCEL, self.OnClose)
-        wx.EVT_CLOSE(self, self.OnClose)
+        self.Bind(wx.EVT_RADIOBUTTON, self.OnUpdate, id = self.imgnone.GetId())
+        self.Bind(wx.EVT_RADIOBUTTON, self.OnUpdate, id = self.imgbing.GetId())
+        self.Bind(wx.EVT_RADIOBUTTON, self.OnUpdate, id = self.imgarcgis.GetId())
+        self.Bind(wx.EVT_RADIOBUTTON, self.OnUpdate, id = self.imgmapbox.GetId())
+        self.Bind(wx.EVT_BUTTON, self.OnClear, id = self.clearbtn.GetId())
+        self.Bind(wx.EVT_BUTTON, self.OnBrowse, id = self.browsebtn.GetId())
+        self.Bind(wx.EVT_SCROLL_THUMBRELEASE, self.OnUpdate)
+        self.Bind(wx.EVT_SCROLL_CHANGED, self.OnUpdate)	# for keyboard changes on Windows
+        self.Bind(wx.EVT_BUTTON, self.OnClose, id = wx.ID_OK)
+        self.Bind(wx.EVT_BUTTON, self.OnClose, id = wx.ID_CANCEL)
+        self.Bind(wx.EVT_CLOSE, self.OnClose)
 
         self.OnUpdate(None)
 
@@ -561,7 +562,7 @@ class BackgroundDialog(wx.Frame):
             have_jpeg2000 = True
         dlg=wx.FileDialog(self, "Background image:", dir, f,
                           (platform=='darwin' and wx.VERSION>=(2,9) and "*.dds;*.jpg;*.jpeg;*.jp2;*.j2k;*.jpx;*.png;*.tif;*.tiff") or (have_jpeg2000 and "Image files|*.dds;*.jpg;*.jpeg;*.jp2;*.j2k;*.jpx;*.png;*.tif;*.tiff|DDS files (*.dds)|*.dds|JPEG files (*.jpg, *.jpeg)|*.jpg;*.jpeg|JPEG2000 files (*.jp2, *.j2k, *.jpx)|*.jp2;*.j2k;*.jpx|PNG files (*.png)|*.png|TIFF files (*.tif, *.tiff)|*.tif;*.tiff|All files|*.*") or "Image files|*.dds;*.jpg;*.jpeg;*.png;*.tif;*.tiff|DDS files (*.dds)|*.dds|JPEG files (*.jpg, *.jpeg)|*.jpg;*.jpeg|PNG files (*.png)|*.png|TIFF files (*.tif, *.tiff)|*.tif;*.tiff|All files|*.*",
-                          wx.OPEN|wx.FD_FILE_MUST_EXIST)
+                          wx.FD_OPEN|wx.FD_FILE_MUST_EXIST)
         if dlg.ShowModal()==wx.ID_OK:
             img = dlg.GetPath()
             self.image = ''
@@ -572,16 +573,16 @@ class BackgroundDialog(wx.Frame):
                     self.parent.canvas.vertexcache.texcache.get(img, wrap=False, downsample=False, fixsize=True)
                     self.image = img.startswith(self.prefix) and curdir+img[len(self.prefix):] or img
                     wx.EndBusyCursor()
-                except EnvironmentError, e:
+                except EnvironmentError as e:
                     wx.EndBusyCursor()
                     # PIL isn't very diligent about making a well-formed exception so try both strerror and message
-                    myMessageBox(unicode(e.strerror or e.message), "Can't read %s" % basename(img), wx.ICON_ERROR|wx.OK, self)
-                except MemoryError, e:
+                    myMessageBox(str(e.strerror or e), "Can't read %s" % basename(img), wx.ICON_ERROR|wx.OK, self)
+                except MemoryError as e:
                     wx.EndBusyCursor()
-                    myMessageBox(unicode('Out of memory. '+e.message), "Can't read %s" % basename(img), wx.ICON_ERROR|wx.OK, self)
+                    myMessageBox("Out of memory. " + str(e), "Can't read %s" % basename(img), wx.ICON_ERROR|wx.OK, self)
                 except:
                     wx.EndBusyCursor()
-                    myMessageBox(unicode(exc_info()[1]), "Can't read %s" % basename(img), wx.ICON_ERROR|wx.OK, self)
+                    myMessageBox(str(exc_info()[1]), "Can't read %s" % basename(img), wx.ICON_ERROR|wx.OK, self)
         dlg.Destroy()
         self.OnUpdate(event)
 
@@ -638,7 +639,7 @@ class BackgroundDialog(wx.Frame):
             for n in self.parent.canvas.background.nodes[0]:
                 p += (n.lon, n.lat)
             prefs.packageprops[prefs.package]=p
-            if __debug__:print prefs.package, prefs.packageprops[prefs.package]
+            if __debug__:print(prefs.package, prefs.packageprops[prefs.package])
 
 
 # The app
@@ -656,19 +657,18 @@ class MainWindow(wx.Frame):
         self.bkgd=None		# background bitmap dialog
 
         wx.Frame.__init__(self, parent, id, title)
-        wx.EVT_CLOSE(self, self.OnClose)
-        wx.EVT_KEY_DOWN(self, self.OnKeyDown)
-        wx.EVT_MOUSEWHEEL(self, self.OnMouseWheel)
+        self.Bind(wx.EVT_CLOSE, self.OnClose)
+        self.Bind(wx.EVT_KEY_DOWN, self.OnKeyDown)
+        self.Bind(wx.EVT_MOUSEWHEEL, self.OnMouseWheel)
         
         if platform=='win32':
             self.SetIcon(wx.Icon(executable, wx.BITMAP_TYPE_ICO))
         elif platform.lower().startswith('linux'):	# PNG supported by GTK
             icons=wx.IconBundle()
-            icons.AddIconFromFile('Resources/%s.png' % appname, wx.BITMAP_TYPE_PNG)
-            try:
-                icons.AddIconFromFile('Resources/%s-128.png'% appname, wx.BITMAP_TYPE_PNG)
-            except wx._core.PyAssertionError:
-                pass	# raised if missing when running from source under wxGTK>=3
+            icons.AddIcon(wx.Icon('Resources/%s.png' % appname, wx.BITMAP_TYPE_PNG))
+            large_icon = 'Resources/%s-128.png' % appname
+            if exists(large_icon):
+                icons.AddIcon(wx.Icon(large_icon, wx.BITMAP_TYPE_PNG))
             self.SetIcons(icons)
         
         if platform=='darwin':
@@ -676,64 +676,64 @@ class MainWindow(wx.Frame):
             # http://developer.apple.com/documentation/UserExperience/Conceptual/AppleHIGuidelines/XHIGMenus/XHIGMenus.html#//apple_ref/doc/uid/TP30000356-TPXREF103
             self.menubar = wx.MenuBar()
             filemenu = wx.Menu()
-            filemenu.Append(wx.ID_NEW, u'New\u2026\tCtrl-N')
-            wx.EVT_MENU(self, wx.ID_NEW, self.OnNew)
-            filemenu.Append(wx.ID_OPEN, u'Open\u2026\tCtrl-O')
-            wx.EVT_MENU(self, wx.ID_OPEN, self.OnOpen)
-            filemenu.Append(wx.ID_SAVE, u'Save\tCtrl-S')
-            wx.EVT_MENU(self, wx.ID_SAVE, self.OnSave)
+            filemenu.Append(wx.ID_NEW, 'New\u2026\tCtrl-N')
+            self.Bind(wx.EVT_MENU, self.OnNew, id = wx.ID_NEW)
+            filemenu.Append(wx.ID_OPEN, 'Open\u2026\tCtrl-O')
+            self.Bind(wx.EVT_MENU, self.OnOpen, id = wx.ID_OPEN)
+            filemenu.Append(wx.ID_SAVE, 'Save\tCtrl-S')
+            self.Bind(wx.EVT_MENU, self.OnSave, id = wx.ID_SAVE)
             filemenu.AppendSeparator()
-            filemenu.Append(wx.ID_DOWN, u'Import\u2026')
-            wx.EVT_MENU(self, wx.ID_DOWN, self.OnImport)
-            filemenu.Append(wx.ID_FIND, u'Import Region')
-            wx.EVT_MENU(self, wx.ID_FIND, self.OnImportRegion)
+            filemenu.Append(wx.ID_DOWN, 'Import\u2026')
+            self.Bind(wx.EVT_MENU, self.OnImport, id = wx.ID_DOWN)
+            filemenu.Append(wx.ID_FIND, 'Import Region')
+            self.Bind(wx.EVT_MENU, self.OnImportRegion, id = wx.ID_FIND)
             # ID_EXIT moved to application menu
-            filemenu.Append(wx.ID_EXIT, u'Quit %s\tCtrl-Q' % appname)
-            wx.EVT_MENU(self, wx.ID_EXIT, self.OnClose)
+            filemenu.Append(wx.ID_EXIT, 'Quit %s\tCtrl-Q' % appname)
+            self.Bind(wx.EVT_MENU, self.OnClose, id = wx.ID_EXIT)
             self.menubar.Append(filemenu, 'File')
 
             editmenu = wx.Menu()
-            editmenu.Append(wx.ID_UNDO, u'Undo\tCtrl-Z')
-            wx.EVT_MENU(self, wx.ID_UNDO, self.OnUndo)
+            editmenu.Append(wx.ID_UNDO, 'Undo\tCtrl-Z')
+            self.Bind(wx.EVT_MENU, self.OnUndo, id = wx.ID_UNDO)
             editmenu.AppendSeparator()
-            editmenu.Append(wx.ID_CUT, u'Cut\tCtrl-X')
-            wx.EVT_MENU(self, wx.ID_CUT, self.OnCut)
-            editmenu.Append(wx.ID_COPY, u'Copy\tCtrl-C')
-            wx.EVT_MENU(self, wx.ID_COPY, self.OnCopy)
-            editmenu.Append(wx.ID_PASTE, u'Paste\tCtrl-V')
-            wx.EVT_MENU(self, wx.ID_PASTE, self.OnPaste)
+            editmenu.Append(wx.ID_CUT, 'Cut\tCtrl-X')
+            self.Bind(wx.EVT_MENU, self.OnCut, id = wx.ID_CUT)
+            editmenu.Append(wx.ID_COPY, 'Copy\tCtrl-C')
+            self.Bind(wx.EVT_MENU, self.OnCopy, id = wx.ID_COPY)
+            editmenu.Append(wx.ID_PASTE, 'Paste\tCtrl-V')
+            self.Bind(wx.EVT_MENU, self.OnPaste, id = wx.ID_PASTE)
             editmenu.AppendSeparator()
-            editmenu.Append(wx.ID_ADD, u'Add\tEnter')
-            wx.EVT_MENU(self, wx.ID_ADD, self.OnAdd)
-            editmenu.Append(wx.ID_EDIT, u'Add Node/Hole\tCtrl-Enter')
-            wx.EVT_MENU(self, wx.ID_EDIT, self.OnAddNode)
-            editmenu.AppendCheckItem(wx.ID_ITALIC, u'Node Control Handles')
-            wx.EVT_MENU(self, wx.ID_ITALIC, self.OnBezier)
-            editmenu.Append(wx.ID_DELETE, u'Delete\tDelete')
-            wx.EVT_MENU(self, wx.ID_DELETE, self.OnDelete)
+            editmenu.Append(wx.ID_ADD, 'Add\tEnter')
+            self.Bind(wx.EVT_MENU, self.OnAdd, id = wx.ID_ADD)
+            editmenu.Append(wx.ID_EDIT, 'Add Node/Hole\tCtrl-Enter')
+            self.Bind(wx.EVT_MENU, self.OnAddNode, id = wx.ID_EDIT)
+            editmenu.AppendCheckItem(wx.ID_ITALIC, 'Node Control Handles')
+            self.Bind(wx.EVT_MENU, self.OnBezier, id = wx.ID_ITALIC)
+            editmenu.Append(wx.ID_DELETE, 'Delete\tDelete')
+            self.Bind(wx.EVT_MENU, self.OnDelete, id = wx.ID_DELETE)
             # ID_PREFERENCES moved to application menu
-            editmenu.Append(wx.ID_PREFERENCES, u'Preferences\tCtrl-,')
-            wx.EVT_MENU(self, wx.ID_PREFERENCES, self.OnPrefs)
-            self.menubar.Append(editmenu, u'Edit')
+            editmenu.Append(wx.ID_PREFERENCES, 'Preferences\tCtrl-,')
+            self.Bind(wx.EVT_MENU, self.OnPrefs, id = wx.ID_PREFERENCES)
+            self.menubar.Append(editmenu, 'Edit')
 
             viewmenu = wx.Menu()
-            viewmenu.Append(wx.ID_PREVIEW, u'Background imagery\u2026')
-            wx.EVT_MENU(self, wx.ID_PREVIEW, self.OnBackground)
-            viewmenu.Append(wx.ID_REFRESH, u'Reload')
-            wx.EVT_MENU(self, wx.ID_REFRESH, self.OnReload)
-            viewmenu.Append(wx.ID_FORWARD, u'Go To\u2026')
-            wx.EVT_MENU(self, wx.ID_FORWARD, self.OnGoto)
-            viewmenu.Append(wx.ID_APPLY, u'Lock\u2026')
-            wx.EVT_MENU(self, wx.ID_APPLY, self.OnLock)
-            self.menubar.Append(viewmenu, u'View')
+            viewmenu.Append(wx.ID_PREVIEW, 'Background imagery\u2026')
+            self.Bind(wx.EVT_MENU, self.OnBackground, id = wx.ID_PREVIEW)
+            viewmenu.Append(wx.ID_REFRESH, 'Reload')
+            self.Bind(wx.EVT_MENU, self.OnReload, id = wx.ID_REFRESH)
+            viewmenu.Append(wx.ID_FORWARD, 'Go To\u2026')
+            self.Bind(wx.EVT_MENU, self.OnGoto, id = wx.ID_FORWARD)
+            viewmenu.Append(wx.ID_APPLY, 'Lock\u2026')
+            self.Bind(wx.EVT_MENU, self.OnLock, id = wx.ID_APPLY)
+            self.menubar.Append(viewmenu, 'View')
 
             helpmenu = wx.Menu()
-            helpmenu.Append(wx.ID_HELP, u'%s Help\tCtrl-?'  % appname)
-            wx.EVT_MENU(self, wx.ID_HELP, self.OnHelp)
+            helpmenu.Append(wx.ID_HELP, '%s Help\tCtrl-?'  % appname)
+            self.Bind(wx.EVT_MENU, self.OnHelp, id = wx.ID_HELP)
             # ID_ABOUT moved to application menu
-            helpmenu.Append(wx.ID_ABOUT, u'About %s'  % appname)
-            wx.EVT_MENU(self, wx.ID_ABOUT, self.OnAbout)
-            self.menubar.Append(helpmenu, u'&Help')
+            helpmenu.Append(wx.ID_ABOUT, 'About %s'  % appname)
+            self.Bind(wx.EVT_MENU, self.OnAbout, id = wx.ID_ABOUT)
+            self.menubar.Append(helpmenu, '&Help')
             self.SetMenuBar(self.menubar)
         else:
             self.menubar=None
@@ -746,52 +746,52 @@ class MainWindow(wx.Frame):
         self.iconsize=(newbitmap.GetWidth(),newbitmap.GetHeight())
         self.toolbar.SetToolBitmapSize(self.iconsize)
         #self.toolbar.SetToolSeparation(self.iconsize[0]/4)
-        self.toolbar.AddLabelTool(wx.ID_NEW, 'New', newbitmap, wx.NullBitmap, 0, 'New scenery package')
-        wx.EVT_TOOL(self.toolbar, wx.ID_NEW, self.OnNew)
-        self.toolbar.AddLabelTool(wx.ID_OPEN, 'Open', self.icon(['document-open-folder', 'folder-open', 'document-open', 'folder_open', 'fileopen'], 'open.png'), wx.NullBitmap, 0, 'Open scenery package')
-        wx.EVT_TOOL(self.toolbar, wx.ID_OPEN, self.OnOpen)
-        self.toolbar.AddLabelTool(wx.ID_SAVE, 'Save', self.icon(['document-save', 'filesave'], 'save.png'), wx.NullBitmap, 0, 'Save scenery package')
-        wx.EVT_TOOL(self.toolbar, wx.ID_SAVE, self.OnSave)
+        self.toolbar.AddTool(wx.ID_NEW, 'New', newbitmap, wx.NullBitmap, 0, 'New scenery package')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnNew, id = wx.ID_NEW)
+        self.toolbar.AddTool(wx.ID_OPEN, 'Open', self.icon(['document-open-folder', 'folder-open', 'document-open', 'folder_open', 'fileopen'], 'open.png'), wx.NullBitmap, 0, 'Open scenery package')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnOpen, id = wx.ID_OPEN)
+        self.toolbar.AddTool(wx.ID_SAVE, 'Save', self.icon(['document-save', 'filesave'], 'save.png'), wx.NullBitmap, 0, 'Save scenery package')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnSave, id = wx.ID_SAVE)
         self.toolbar.AddSeparator()
-        self.toolbar.AddLabelTool(wx.ID_DOWN, 'Import', self.icon(['folder-import'], 'import.png'), wx.NullBitmap, 0, 'Import objects from another package')
-        wx.EVT_TOOL(self.toolbar, wx.ID_DOWN, self.OnImport)
-        self.toolbar.AddLabelTool(wx.ID_FIND, 'Import Region', self.icon(['region-import'], 'import-region.png'), wx.NullBitmap, 0, 'Import objects from the default scenery')
-        wx.EVT_TOOL(self.toolbar, wx.ID_FIND, self.OnImportRegion)
+        self.toolbar.AddTool(wx.ID_DOWN, 'Import', self.icon(['folder-import'], 'import.png'), wx.NullBitmap, 0, 'Import objects from another package')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnImport, id = wx.ID_DOWN)
+        self.toolbar.AddTool(wx.ID_FIND, 'Import Region', self.icon(['region-import'], 'import-region.png'), wx.NullBitmap, 0, 'Import objects from the default scenery')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnImportRegion, id = wx.ID_FIND)
         self.toolbar.AddSeparator()
-        self.toolbar.AddLabelTool(wx.ID_ADD, 'Add', self.icon(['list-add', 'add'], 'add.png'), wx.NullBitmap, 0, 'Add new object')
-        wx.EVT_TOOL(self.toolbar, wx.ID_ADD, self.OnAdd)
-        self.toolbar.AddLabelTool(wx.ID_EDIT, 'AddNode', self.icon(['list-add-node'], 'addnode.png'), wx.NullBitmap, 0, 'Add new polygon/network node or hole')
-        wx.EVT_TOOL(self.toolbar, wx.ID_EDIT, self.OnAddNode)
-        self.toolbar.AddLabelTool(wx.ID_ITALIC, 'Bezier', self.icon([], 'bezier.png'), wx.NullBitmap, wx.ITEM_CHECK, 'Add or delete curve control handles')
-        wx.EVT_TOOL(self.toolbar, wx.ID_ITALIC, self.OnBezier)
-        self.toolbar.AddLabelTool(wx.ID_DELETE, 'Delete', self.icon(['edit-delete', 'delete', 'editdelete'], 'delete.png'), wx.NullBitmap, 0, 'Delete selected object(s)')
-        wx.EVT_TOOL(self.toolbar, wx.ID_DELETE, self.OnDelete)
+        self.toolbar.AddTool(wx.ID_ADD, 'Add', self.icon(['list-add', 'add'], 'add.png'), wx.NullBitmap, 0, 'Add new object')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnAdd, id = wx.ID_ADD)
+        self.toolbar.AddTool(wx.ID_EDIT, 'AddNode', self.icon(['list-add-node'], 'addnode.png'), wx.NullBitmap, 0, 'Add new polygon/network node or hole')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnAddNode, id = wx.ID_EDIT)
+        self.toolbar.AddTool(wx.ID_ITALIC, 'Bezier', self.icon([], 'bezier.png'), wx.NullBitmap, wx.ITEM_CHECK, 'Add or delete curve control handles')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnBezier, id = wx.ID_ITALIC)
+        self.toolbar.AddTool(wx.ID_DELETE, 'Delete', self.icon(['edit-delete', 'delete', 'editdelete'], 'delete.png'), wx.NullBitmap, 0, 'Delete selected object(s)')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnDelete, id = wx.ID_DELETE)
         if not self.menubar:
             # Mac apps typically don't include cut/copy/paste icons
             self.toolbar.AddSeparator()
-            self.toolbar.AddLabelTool(wx.ID_CUT,   'Cut',   self.icon(['edit-cut'],   'cut.png'),   wx.NullBitmap, 0, 'Cut')
-            wx.EVT_TOOL(self.toolbar, wx.ID_CUT,   self.OnCut)
-            self.toolbar.AddLabelTool(wx.ID_COPY,  'Copy',  self.icon(['edit-copy'],  'copy.png'),  wx.NullBitmap, 0, 'Copy')
-            wx.EVT_TOOL(self.toolbar, wx.ID_COPY,  self.OnCopy)
-            self.toolbar.AddLabelTool(wx.ID_PASTE, 'Paste', self.icon(['edit-paste'], 'paste.png'), wx.NullBitmap, 0, 'Paste')
-            wx.EVT_TOOL(self.toolbar, wx.ID_PASTE, self.OnPaste)
-        self.toolbar.AddLabelTool(wx.ID_UNDO, 'Undo', self.icon(['edit-undo', 'undo'], 'undo.png'), wx.NullBitmap, 0, 'Undo last edit')
-        wx.EVT_TOOL(self.toolbar, wx.ID_UNDO, self.OnUndo)
+            self.toolbar.AddTool(wx.ID_CUT,   'Cut',   self.icon(['edit-cut'],   'cut.png'),   wx.NullBitmap, 0, 'Cut')
+            self.toolbar.Bind(wx.EVT_TOOL, self.OnCut, id = wx.ID_CUT)
+            self.toolbar.AddTool(wx.ID_COPY,  'Copy',  self.icon(['edit-copy'],  'copy.png'),  wx.NullBitmap, 0, 'Copy')
+            self.toolbar.Bind(wx.EVT_TOOL, self.OnCopy, id = wx.ID_COPY)
+            self.toolbar.AddTool(wx.ID_PASTE, 'Paste', self.icon(['edit-paste'], 'paste.png'), wx.NullBitmap, 0, 'Paste')
+            self.toolbar.Bind(wx.EVT_TOOL, self.OnPaste, id = wx.ID_PASTE)
+        self.toolbar.AddTool(wx.ID_UNDO, 'Undo', self.icon(['edit-undo', 'undo'], 'undo.png'), wx.NullBitmap, 0, 'Undo last edit')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnUndo, id = wx.ID_UNDO)
         self.toolbar.AddSeparator()
-        self.toolbar.AddLabelTool(wx.ID_PREVIEW, 'Background',
+        self.toolbar.AddTool(wx.ID_PREVIEW, 'Background',
                                   self.icon(['frame_image', 'image', 'image-x-generic', 'insert-image'], 'background.png'), wx.NullBitmap, wx.ITEM_CHECK, 'Adjust background image')	# frame_image is KDE3, insert-image is 0.8
-        wx.EVT_TOOL(self.toolbar, wx.ID_PREVIEW, self.OnBackground)
-        self.toolbar.AddLabelTool(wx.ID_REFRESH, 'Reload', self.icon(['view-refresh', 'reload'], 'reload.png'), wx.NullBitmap, 0, "Reload package's objects, textures and airports")
-        wx.EVT_TOOL(self.toolbar, wx.ID_REFRESH, self.OnReload)
-        self.toolbar.AddLabelTool(wx.ID_FORWARD, 'Go To', self.icon(['goto'], 'goto.png'), wx.NullBitmap, 0, 'Go to airport')
-        wx.EVT_TOOL(self.toolbar, wx.ID_FORWARD, self.OnGoto)
-        self.toolbar.AddLabelTool(wx.ID_APPLY, 'Lock object types', self.icon(['object-locked', 'document-encrypt', 'stock_lock', 'security-medium'], 'padlock.png'), wx.NullBitmap, 0, 'Lock object types')
-        wx.EVT_TOOL(self.toolbar, wx.ID_APPLY, self.OnLock)
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnBackground, id = wx.ID_PREVIEW)
+        self.toolbar.AddTool(wx.ID_REFRESH, 'Reload', self.icon(['view-refresh', 'reload'], 'reload.png'), wx.NullBitmap, 0, "Reload package's objects, textures and airports")
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnReload, id = wx.ID_REFRESH)
+        self.toolbar.AddTool(wx.ID_FORWARD, 'Go To', self.icon(['goto'], 'goto.png'), wx.NullBitmap, 0, 'Go to airport')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnGoto, id = wx.ID_FORWARD)
+        self.toolbar.AddTool(wx.ID_APPLY, 'Lock object types', self.icon(['object-locked', 'document-encrypt', 'stock_lock', 'security-medium'], 'padlock.png'), wx.NullBitmap, 0, 'Lock object types')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnLock, id = wx.ID_APPLY)
         self.toolbar.AddSeparator()
-        self.toolbar.AddLabelTool(wx.ID_PREFERENCES, 'Preferences', self.icon(['preferences-system', 'preferences-other', 'preferences-desktop', 'package-settings'], 'prefs.png'), wx.NullBitmap, 0, 'Preferences')
-        wx.EVT_TOOL(self.toolbar, wx.ID_PREFERENCES, self.OnPrefs)
-        self.toolbar.AddLabelTool(wx.ID_HELP, 'Help', self.icon(['help-contents', 'help-about', 'help-browser', 'system-help', 'khelpcenter'], 'help.png'), wx.NullBitmap, 0, 'Help')
-        wx.EVT_TOOL(self.toolbar, wx.ID_HELP, self.OnHelp)
+        self.toolbar.AddTool(wx.ID_PREFERENCES, 'Preferences', self.icon(['preferences-system', 'preferences-other', 'preferences-desktop', 'package-settings'], 'prefs.png'), wx.NullBitmap, 0, 'Preferences')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnPrefs, id = wx.ID_PREFERENCES)
+        self.toolbar.AddTool(wx.ID_HELP, 'Help', self.icon(['help-contents', 'help-about', 'help-browser', 'system-help', 'khelpcenter'], 'help.png'), wx.NullBitmap, 0, 'Help')
+        self.toolbar.Bind(wx.EVT_TOOL, self.OnHelp, id = wx.ID_HELP)
         
         self.toolbar.Realize()
         # Disable all toolbar buttons until app has loaded to prevent callbacks before app has initialised data
@@ -813,8 +813,8 @@ class MainWindow(wx.Frame):
             self.menubar.Enable(wx.ID_REFRESH,False)
 
         # Hack: Use zero-sized first field to hide toolbar button long help
-        self.statusbar=self.CreateStatusBar(3, wx.ST_SIZEGRIP)
-        (x,y)=self.statusbar.GetTextExtent(u'  Lat: 99\u00B099\'99.999"W  Lon: 999\u00B099\'99.999"W  Hdg: 999.9  Elv: 9999.9  ')
+        self.statusbar=self.CreateStatusBar(3, wx.STB_SIZEGRIP)
+        (x,y)=self.statusbar.GetTextExtent('  Lat: 99\u00B099\'99.999"W  Lon: 999\u00B099\'99.999"W  Hdg: 999.9  Elv: 9999.9  ')
         self.statusbar.SetStatusWidths([0, x+50,-1])
 
         self.splitter = wx.SplitterWindow(self, wx.ID_ANY, style=wx.SP_3DSASH|wx.SP_NOBORDER|wx.SP_LIVE_UPDATE)
@@ -829,9 +829,9 @@ class MainWindow(wx.Frame):
         self.SetSize((1024,768))
         self.SetMinSize((800,600))
         self.lastwidth=self.GetSize().x
-        wx.EVT_SIZE(self, self.OnSize)
-        wx.EVT_SPLITTER_SASH_POS_CHANGING(self.splitter, self.splitter.GetId(), self.OnSashPositionChanging)
-        wx.EVT_KEY_DOWN(self.splitter, self.OnKeyDown)
+        self.Bind(wx.EVT_SIZE, self.OnSize)
+        self.splitter.Bind(wx.EVT_SPLITTER_SASH_POS_CHANGING, self.OnSashPositionChanging, id = self.splitter.GetId())
+        self.splitter.Bind(wx.EVT_KEY_DOWN, self.OnKeyDown)
 
         self.Show(True)
 
@@ -864,56 +864,56 @@ class MainWindow(wx.Frame):
         # requires GTK+ >= 2.4
         for stock in stocklist:
             bmp=wx.ArtProvider.GetBitmap(stock, wx.ART_TOOLBAR, self.iconsize)
-            if bmp.Ok(): return bmp
+            if bmp.IsOk(): return bmp
             
         if stocklist in [['folder-import'], ['region-import']]:
             # Hack - manually composite two bitmaps
             if stocklist==['folder-import']:
                 for stock in ['document-open-folder', 'folder-open', 'document-open', 'folder_open', 'fileopen']:
                     bmp = wx.ArtProvider.GetBitmap(stock, wx.ART_TOOLBAR, self.iconsize)
-                    if bmp.Ok(): break
+                    if bmp.IsOk(): break
             else:
                 bmp = wx.Bitmap(join('Resources', 'region.png'), wx.BITMAP_TYPE_PNG)
-                if bmp.Ok() and self.iconsize != (bmp.GetWidth(),bmp.GetHeight()):
-                    bmp = wx.BitmapFromImage(bmp.ConvertToImage().Rescale(*self.iconsize))
-            if bmp and bmp.Ok():
+                if bmp.IsOk() and self.iconsize != (bmp.GetWidth(),bmp.GetHeight()):
+                    bmp = wx.Bitmap(bmp.ConvertToImage().Rescale(*self.iconsize))
+            if bmp and bmp.IsOk():
                 size2=int(self.iconsize[0]*0.7)
                 for stock in ['go-down', '1downarrow', 'down']:
                     bm2=wx.ArtProvider.GetBitmap(stock, wx.ART_TOOLBAR, (size2,size2))
-                    if bm2.Ok():
+                    if bm2.IsOk():
                         img=bmp.ConvertToImage()
                         im2=bm2.ConvertToImage()
                         for x2 in range(size2):
-                            x=x2+(self.iconsize[0]-size2)/2
+                            x=x2+(self.iconsize[0]-size2)//2
                             for y in range(size2):
                                 alpha=im2.GetAlpha(x2,y)/255.0
                                 img.SetRGB(x,y,
-                                           img.GetRed  (x,y)*(1-alpha)+im2.GetRed  (x2,y)*alpha,
-                                           img.GetGreen(x,y)*(1-alpha)+im2.GetGreen(x2,y)*alpha,
-                                           img.GetBlue (x,y)*(1-alpha)+im2.GetBlue (x2,y)*alpha)
+                                           int(img.GetRed  (x,y)*(1-alpha)+im2.GetRed  (x2,y)*alpha),
+                                           int(img.GetGreen(x,y)*(1-alpha)+im2.GetGreen(x2,y)*alpha),
+                                           int(img.GetBlue (x,y)*(1-alpha)+im2.GetBlue (x2,y)*alpha))
                                 img.SetAlpha(x,y, max(img.GetAlpha(x,y), im2.GetAlpha(x2,y)))
-                        return wx.BitmapFromImage(img)
+                        return wx.Bitmap(img)
         elif stocklist==['list-add-node']:
             # Hack - manually composite two bitmaps
             for stock in ['list-add', 'add']:
                 bmp=wx.ArtProvider.GetBitmap(stock, wx.ART_TOOLBAR, self.iconsize)
-                if bmp.Ok():
+                if bmp.IsOk():
                     bm2 = wx.Bitmap(join('Resources', 'node.png'), wx.BITMAP_TYPE_PNG)
-                    if bm2.Ok():
+                    if bm2.IsOk():
                         size2 = bm2.GetWidth()
                         img=bmp.ConvertToImage()
                         im2=bm2.ConvertToImage()
                         for x2 in range(size2):
-                            x=x2+(self.iconsize[0]-size2)/2
+                            x=x2+(self.iconsize[0]-size2)//2
                             for y2 in range(size2):
-                                y=y2+(self.iconsize[1]-size2)/2
+                                y=y2+(self.iconsize[1]-size2)//2
                                 alpha=im2.GetAlpha(x2,y2)/255.0
                                 img.SetRGB(x,y,
-                                           img.GetRed  (x,y)*(1-alpha)+im2.GetRed  (x2,y2)*alpha,
-                                           img.GetGreen(x,y)*(1-alpha)+im2.GetGreen(x2,y2)*alpha,
-                                           img.GetBlue (x,y)*(1-alpha)+im2.GetBlue (x2,y2)*alpha)
+                                           int(img.GetRed  (x,y)*(1-alpha)+im2.GetRed  (x2,y2)*alpha),
+                                           int(img.GetGreen(x,y)*(1-alpha)+im2.GetGreen(x2,y2)*alpha),
+                                           int(img.GetBlue (x,y)*(1-alpha)+im2.GetBlue (x2,y2)*alpha))
                                 img.SetAlpha(x,y, max(img.GetAlpha(x,y), im2.GetAlpha(x2,y2)))
-                        return wx.BitmapFromImage(img)
+                        return wx.Bitmap(img)
                     break
 
 
@@ -921,15 +921,15 @@ class MainWindow(wx.Frame):
         if self.iconsize not in [wx.DefaultSize,
                                  (bmp.GetWidth(),bmp.GetHeight())]:
             img=bmp.ConvertToImage()
-            return wx.BitmapFromImage(img.Rescale(*self.iconsize))
+            return wx.Bitmap(img.Rescale(*self.iconsize))
         else:
             return bmp
 
     def ShowLoc(self):
         if prefs.options&Prefs.ELEVATION:
-            self.statusbar.SetStatusText(u"%s  Hdg: %.1f\u00B0  Elv: %s" % (Clutter.latlondisp(prefs.options&Prefs.DMS, self.loc[0], self.loc[1]), self.hdg, Clutter.distancedisp(prefs.options&Prefs.IMPERIAL, self.canvas.getheight())), 1)
+            self.statusbar.SetStatusText("%s  Hdg: %.1f\u00B0  Elv: %s" % (Clutter.latlondisp(prefs.options&Prefs.DMS, self.loc[0], self.loc[1]), self.hdg, Clutter.distancedisp(prefs.options&Prefs.IMPERIAL, self.canvas.getheight())), 1)
         else:
-            self.statusbar.SetStatusText(u"%s  Hdg: %.1f\u00B0" % (Clutter.latlondisp(prefs.options&Prefs.DMS, self.loc[0], self.loc[1]), self.hdg), 1)
+            self.statusbar.SetStatusText("%s  Hdg: %.1f\u00B0" % (Clutter.latlondisp(prefs.options&Prefs.DMS, self.loc[0], self.loc[1]), self.hdg), 1)
 
     def ShowSel(self):
         (names,string,lat,lon,hdg)=self.canvas.getsel(prefs.options&Prefs.DMS, prefs.options&Prefs.IMPERIAL)
@@ -1169,32 +1169,32 @@ class MainWindow(wx.Frame):
             return
         elif __debug__:
             if event.GetKeyCode()==ord('P'):
-                print '--- Textures'
+                print('--- Textures')
                 t=0
-                for k,v in self.canvas.vertexcache.texcache.stats.iteritems():
-                    print '%s,\t%d' % (k,v)
+                for k,v in self.canvas.vertexcache.texcache.stats.items():
+                    print('%s,\t%d' % (k,v))
                     t = t+v
-                print 'Total,\t%d' % t
-                print '--- VBO'
-                print 'Instance,\t%d' % (self.canvas.glstate.instance_vbo.data is not None and self.canvas.glstate.instance_vbo.size or 0)
-                print 'Dynamic,\t%d' % (self.canvas.glstate.dynamic_vbo.data  is not None and self.canvas.glstate.dynamic_vbo.size  or 0)
-                print '---'
+                print('Total,\t%d' % t)
+                print('--- VBO')
+                print('Instance,\t%d' % (self.canvas.glstate.instance_vbo.data is not None and self.canvas.glstate.instance_vbo.size or 0))
+                print('Dynamic,\t%d' % (self.canvas.glstate.dynamic_vbo.data  is not None and self.canvas.glstate.dynamic_vbo.size  or 0))
+                print('---')
                 from cProfile import runctx
                 runctx('self.canvas.OnPaint(None)', globals(), locals(), 'onpaint.dmp')
                 e=wx.MouseEvent()
                 e.m_x = e.m_y = 300
                 runctx('self.canvas.OnLeftDown(e)', globals(), locals(), 'select.dmp')
             if event.GetKeyCode()==ord('H'):
-                print '--- Heap'
+                print('--- Heap')
                 from guppy import hpy
                 h=hpy().heap()
-                print h
+                print(h)
                 import code
                 code.interact(local=locals())
                 #import pdb
                 #pdb.set_trace()
             elif event.GetKeyCode()==ord('M'):
-                print '---', time.asctime(), '---'
+                print('---', time.asctime(), '---')
         else:
             event.Skip(True)	# Causes beep on wxMac >= 3
             return
@@ -1214,7 +1214,7 @@ class MainWindow(wx.Frame):
             return	# outside frame
         elif event.GetX()>self.canvas.Size[0]:
             if platform=='win32':	# manually scroll palette
-                self.palette.cb.GetCurrentPage().ScrollLines(event.GetLinesPerAction() * -event.GetWheelRotation() / event.GetWheelDelta())
+                self.palette.cb.GetCurrentPage().ScrollLines(event.GetLinesPerAction() * -event.GetWheelRotation() // event.GetWheelDelta())
             return
         elif event.GetWheelRotation()>0:
             r = event.ShiftDown() and 1.0/mousezoom2 or 1.0/mousezoom
@@ -1277,9 +1277,9 @@ class MainWindow(wx.Frame):
         for d in choices:
             (x1,y)=list1.GetTextExtent(d)
             if x1>x: x=x1
-        list1.SetMinSize((x+16+wx.SystemSettings_GetMetric(wx.SYS_VSCROLL_X),
-                          16*y+2*wx.SystemSettings_GetMetric(wx.SYS_EDGE_X)))
-        wx.EVT_LISTBOX(dlg, list1.GetId(), self.OnOpened)
+        list1.SetMinSize((x+16+wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X),
+                  16*y+2*wx.SystemSettings.GetMetric(wx.SYS_EDGE_X)))
+        dlg.Bind(wx.EVT_LISTBOX, self.OnOpened, id = list1.GetId())
         box1=myCreateStdDialogButtonSizer(dlg, wx.OK|wx.CANCEL)
         box0=wx.BoxSizer(wx.VERTICAL)
         box0.Add(list1, 1, wx.LEFT|wx.RIGHT|wx.TOP|wx.EXPAND, 10)
@@ -1341,12 +1341,12 @@ class MainWindow(wx.Frame):
         dsfdir=glob(join(prefs.xplane,gcustom,prefs.package,gnavdata))[0]
 
         stuff=dict(self.canvas.unsorted)
-        for (key,placements) in self.canvas.placements.iteritems():
+        for (key,placements) in self.canvas.placements.items():
             stuff[key] = placements
-        for key in stuff.keys():
+        for key in list(stuff.keys()):
             try:
                 writeDSF(dsfdir, key, stuff[key], self.canvas.netfile)
-            except EnvironmentError, e:
+            except EnvironmentError as e:
                 if __debug__: print_exc()
                 myMessageBox(str(e.strerror),
                              "Can't save %+03d%+04d.dsf." % (key[0], key[1]), 
@@ -1463,14 +1463,14 @@ class MainWindow(wx.Frame):
 
         if mainaptdat and not self.airports:	# Default apt.dat
             try:
-                if __debug__: clock=time.clock()	# Processor time
+                if __debug__: clock=time.perf_counter()	# Processor time
                 (self.airports,self.nav)=scanApt(mainaptdat)
-                if __debug__: print "%6.3f time in global apt" % (time.clock()-clock)
-            except AssertionError, e:
-                myMessageBox(e.message, "Can't load default airport data.", wx.ICON_EXCLAMATION|wx.OK, self)
+                if __debug__: print("%6.3f time in global apt" % (time.perf_counter()-clock))
+            except AssertionError as e:
+                myMessageBox(str(e), "Can't load default airport data.", wx.ICON_EXCLAMATION|wx.OK, self)
             except:
                 if __debug__:
-                    print "Invalid apt.dat:"
+                    print("Invalid apt.dat:")
                     print_exc()
                 myMessageBox("The X-Plane global apt.dat file is invalid.", "Can't load default airport data.", wx.ICON_EXCLAMATION|wx.OK, self)
             try:
@@ -1480,7 +1480,7 @@ class MainWindow(wx.Frame):
                     self.nav.extend(readNav(glob(join(prefs.xplane,gmain8navdat))[0]))
             except:
                 if __debug__:
-                    print "Invalid nav.dat:"
+                    print("Invalid nav.dat:")
                     print_exc()
 
         # According to http://scenery.x-plane.com/library.php?doc=about_lib.php&title=X-Plane+8+Library+System
@@ -1506,8 +1506,8 @@ class MainWindow(wx.Frame):
         glibs = sorted(glob(join(prefs.xplane, gglobal,  '*', glibrary)), reverse=True)
         dlibs = sorted(glob(join(prefs.xplane, gdefault, '*', glibrary)), reverse=True)
         if __debug__:
-            print "libraries:"
-            for l in reversed(dlibs+glibs+clibs): print l[len(prefs.xplane)+1:-11]
+            print("libraries:")
+            for l in reversed(dlibs+glibs+clibs): print(l[len(prefs.xplane)+1:-11])
         for lib in dlibs+glibs: readLib(lib, lookup, terrain, False, False)
         for lib in clibs: readLib(lib, lookup, terrain, True, pkgdir==dirname(lib))
 
@@ -1515,7 +1515,7 @@ class MainWindow(wx.Frame):
         lookupbylib = defaultdict(dict)	# {name: paletteentry} by libname
         objects = {}	# in this package, and not overridden
         deprecated = {}
-        for name, obj in lookup.iteritems():
+        for name, obj in lookup.items():
             if obj.private:
                 pass	# Just don't list these for now. Should probably not be in lookup at all (but we still need to display navaids)
             elif not obj.package:
@@ -1545,7 +1545,7 @@ class MainWindow(wx.Frame):
         # Populate palette with library items
         self.palette.flush()	# Don't do this earlier to avoid crash on importing under wxMac 2.8
         self.palette.load('Objects in this package', objects, pkgdir)
-        libnames = lookupbylib.keys()
+        libnames = list(lookupbylib.keys())
         sortfolded(libnames)	# dislay order in palette
         for libname in libnames:
             self.palette.load(libname, lookupbylib[libname])
@@ -1580,20 +1580,20 @@ class MainWindow(wx.Frame):
                     netfile = NetworkDef.DEFAULTFILE
                 except:
                     if __debug__:
-                        print defnetfile
+                        print(defnetfile)
                         print_exc()
             else:
                 netdefs = self.defnetdefs	# don't bother re-loading
                 netfile = NetworkDef.DEFAULTFILE
         if netdefs:
             names={}
-            for type_id,defn in netdefs.iteritems():
+            for type_id,defn in netdefs.items():
                 names[defn.name] = PaletteEntry(defn.name)
             self.palette.load(NetworkDef.TABNAME, names)
             lookup.update(names)
 
         # Populate palette with final items
-        self.palette.load(ExcludeDef.TABNAME, dict([(Exclude.NAMES[x], PaletteEntry(x)) for x in Exclude.NAMES.keys()]))
+        self.palette.load(ExcludeDef.TABNAME, dict([(Exclude.NAMES[x], PaletteEntry(x)) for x in list(Exclude.NAMES.keys())]))
         self.palette.load('Search results', {})
 
         if not reload:
@@ -1606,12 +1606,12 @@ class MainWindow(wx.Frame):
                 try:
                     dsfs=glob(join(pkgnavdata, '[+-][0-9]0[+-][01][0-9]0', '[+-][0-9][0-9][+-][01][0-9][0-9].[dD][sS][fF]'))
                     if not dsfs:
-                        if glob(join(pkgnavdata, '[+-][0-9]0[+-][01][0-9]0', '[+-][0-9][0-9][+-][01][0-9][0-9].[eE][nN][vV]')): raise IOError, (0, 'This package uses v7 "ENV" files')
+                        if glob(join(pkgnavdata, '[+-][0-9]0[+-][01][0-9]0', '[+-][0-9][0-9][+-][01][0-9][0-9].[eE][nN][vV]')): raise IOError(0, 'This package uses v7 "ENV" files')
                     for f in dsfs:
                         (lat, lon, p, nets, foo) = readDSF(f, netdefs, {})
                         tile=(lat,lon)
                         placements[tile]=p
-                except IOError, e:	# Bad DSF - restore to unloaded state
+                except IOError as e:	# Bad DSF - restore to unloaded state
                     progress.Destroy()
                     myMessageBox(e.strerror, "Can't edit this scenery package.",
                                  wx.ICON_ERROR|wx.OK, None)
@@ -1636,7 +1636,7 @@ class MainWindow(wx.Frame):
         if self.menubar:
             self.menubar.Enable(wx.ID_UNDO, False)
         progress.Update(4, 'Airports')
-        if __debug__: clock=time.clock()	# Processor time
+        if __debug__: clock=time.perf_counter()	# Processor time
         pkgapts={}
         nav=list(self.nav)
         pkgloc=None
@@ -1656,19 +1656,19 @@ class MainWindow(wx.Frame):
             try:
                 (thisapt,thisnav,thiscode)=readApt(apt)
                 # First custom airport wins
-                for code, stuff in thisapt.iteritems():
+                for code, stuff in thisapt.items():
                     if code not in pkgapts:
                         pkgapts[code]=stuff
                 nav.extend(thisnav)
                 # get start location
                 if prefs.package and apt[:-23].endswith(sep+prefs.package) and thiscode and not pkgloc:
                     (name, pkgloc, run)=thisapt[thiscode]
-            except AssertionError, e:
+            except AssertionError as e:
                 if prefs.package and apt[:-23].endswith(sep+prefs.package):
-                    myMessageBox(e.message, "Can't load airport data.", wx.ICON_EXCLAMATION|wx.OK, self)
+                    myMessageBox(str(e), "Can't load airport data.", wx.ICON_EXCLAMATION|wx.OK, self)
             except:
                 if __debug__:
-                    print "Invalid %s" % apt
+                    print("Invalid %s" % apt)
                     print_exc()
                 if prefs.package and apt[:-23].endswith(sep+prefs.package):
                     myMessageBox("The apt.dat file in this package is invalid.", "Can't load airport data.", wx.ICON_EXCLAMATION|wx.OK, self)
@@ -1676,7 +1676,7 @@ class MainWindow(wx.Frame):
         # Merge in custom airports
         airports=dict(self.airports)
         airports.update(pkgapts)
-        if __debug__: print "%6.3f time in custom airports" % (time.clock()-clock)
+        if __debug__: print("%6.3f time in custom airports" % (time.perf_counter()-clock))
 
         if self.goto: self.goto.Close()	# Needed on wxMac 2.5
         self.goto=GotoDialog(self, airports)	# build only
@@ -1695,7 +1695,7 @@ class MainWindow(wx.Frame):
                 self.loc=pkgloc
                 self.hdg=0
             else:
-                for p in placements.values():
+                for p in list(placements.values()):
                     if p:
                         self.loc=p[0].location()
                         self.hdg=0
@@ -1725,7 +1725,7 @@ class MainWindow(wx.Frame):
     def OnImport(self, event):
         dlg=wx.FileDialog(self, "Import", glob(join(prefs.xplane,gcustom))[0], '',
                           platform=='darwin' and wx.VERSION>=(2,9) and "*.obj;*.pol;*.fac;*.for;*.lin;*.dds;*.png" or "All supported file types|*.obj;*.pol;*.fac;*.for;*.lin;*.dds;*.png|Object files (*.obj)|*.obj|Draped polygon files (*.pol)|*.pol|Facade files (*.fac)|*.fac|Forest files (*.for)|*.for|Line files (*.lin)|*.lin|Textures (*.dds, *.png)|*.dds;*.png|All files|*.*",
-                          wx.OPEN|wx.MULTIPLE|wx.FILE_MUST_EXIST)
+                          wx.FD_OPEN|wx.FD_MULTIPLE|wx.FD_FILE_MUST_EXIST)
         if dlg.ShowModal()!=wx.ID_OK:
             dlg.Destroy()
             return
@@ -1852,7 +1852,7 @@ class MainWindow(wx.Frame):
         if 'startfile' in dir(os):
             os.startfile(filename)
         else:
-            if type(filename)==types.UnicodeType:
+            if type(filename)==str:
                 filename=filename.encode('utf-8')
             webbrowser.open("file:"+quote(filename))
 
@@ -1875,7 +1875,7 @@ class MainWindow(wx.Frame):
         style=wx.YES_NO
         if cancancel: style|=wx.CANCEL
         # Untitled always has ID_SAVE enabled
-        if self.toolbar.GetToolEnabled(wx.ID_SAVE) and (prefs.package or reduce(lambda x,y: x+y, self.canvas.placements.values())):
+        if self.toolbar.GetToolEnabled(wx.ID_SAVE) and (prefs.package or reduce(lambda x,y: x+y, list(self.canvas.placements.values()))):
             package=prefs.package or 'Untitled'
             if platform=='darwin':
                 r=myMessageBox("If you don't save, your changes will be lost.",
@@ -1951,23 +1951,23 @@ if not prefs.xplane or not (glob(join(prefs.xplane, gcustom)) and (glob(join(pre
     try:
         # X-Plane installer defaults to the Desktop so look there
         if platform=='win32':
-            from _winreg import OpenKey, QueryValueEx, HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER, REG_SZ, REG_EXPAND_SZ
+            from winreg import OpenKey, QueryValueEx, HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER, REG_SZ, REG_EXPAND_SZ
             handle = OpenKey(HKEY_CURRENT_USER, 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders')
             (v,t) = QueryValueEx(handle, 'Desktop')
             handle.Close()
             if t==REG_EXPAND_SZ:
-                dirs = v.rstrip('\0').decode('mbcs').strip().split('\\')
+                dirs = v.rstrip('\0').strip().split('\\')
                 for i in range(len(dirs)):
                     if dirs[i][0] == dirs[i][-1] == '%':
-                        dirs[i] = getenv(dirs[i][1:-1],dirs[i]).decode('mbcs')
+                        dirs[i] = getenv(dirs[i][1:-1],dirs[i])
                 v = '\\'.join(dirs)
             if t in [REG_SZ,REG_EXPAND_SZ] and isdir(v):
                 desktop = v
         else:
-            desktop = join(expanduser('~').decode(sys.getfilesystemencoding() or 'utf-8'), u'Desktop')	# Unicode so paths listed as unicode
+            desktop = join(expanduser('~'), 'Desktop')	# Unicode so paths listed as unicode
     except:
         if __debug__: print_exc()
-        desktop = u''
+        desktop = ''
 
     myMessageBox('OverlayEditor needs to know which folder contains your X-Plane, PlaneMaker etc applications. In the next dialog please locate your X-Plane folder.\n\nIf you want the scenery packages that you create with OverlayEditor to work with older versions of X-Plane, in the next dialog please choose the oldest version of X-Plane that you want your scenery package to work with.' , 'Welcome', wx.ICON_INFORMATION|wx.OK, frame)
     dlg = wx.DirDialog(frame, 'Please locate your X-Plane folder', desktop, wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER|wx.DD_DIR_MUST_EXIST)
@@ -1995,7 +1995,7 @@ if __debug__:
             frame.menubar.Enable(wx.ID_REFRESH,True)
 
 # Load data files - progress dialog on Mac requires that app frame be created first, so do this by posting a reload event
-wx.PostEvent(frame.toolbar, wx.PyCommandEvent(wx.EVT_TOOL.typeId, wx.ID_REFRESH))
+wx.PostEvent(frame.toolbar, wx.CommandEvent(wx.EVT_TOOL.typeId, wx.ID_REFRESH))
 
 if False:	# XXX trace
     from trace import Trace
@@ -2008,5 +2008,5 @@ else:
 
 # Save prefs
 prefs.write()
-if __debug__: print "Main thread done"
+if __debug__: print("Main thread done")
 

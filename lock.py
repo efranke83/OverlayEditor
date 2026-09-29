@@ -102,13 +102,13 @@ class LockDialog(wx.Dialog):
         box0.Add(box2, 0, wx.ALL|wx.EXPAND, 10)
         self.SetSizerAndFit(box0)
 
-        wx.EVT_BUTTON(self, wx.ID_OK, self.OnOK)
-        wx.EVT_CHECKBOX(self, self.polygon.GetId(), self.OnPolygons)
-        wx.EVT_CHECKBOX(self, self.facade.GetId(), self.OnPolygon)
-        wx.EVT_CHECKBOX(self, self.forest.GetId(), self.OnPolygon)
-        wx.EVT_CHECKBOX(self, self.draped.GetId(), self.OnPolygon)
-        wx.EVT_CHECKBOX(self, self.ortho.GetId(), self.OnPolygon)
-        wx.EVT_CHECKBOX(self, self.unknown.GetId(), self.OnPolygon)
+        self.Bind(wx.EVT_BUTTON, self.OnOK, id = wx.ID_OK)
+        self.Bind(wx.EVT_CHECKBOX, self.OnPolygons, id = self.polygon.GetId())
+        self.Bind(wx.EVT_CHECKBOX, self.OnPolygon, id = self.facade.GetId())
+        self.Bind(wx.EVT_CHECKBOX, self.OnPolygon, id = self.forest.GetId())
+        self.Bind(wx.EVT_CHECKBOX, self.OnPolygon, id = self.draped.GetId())
+        self.Bind(wx.EVT_CHECKBOX, self.OnPolygon, id = self.ortho.GetId())
+        self.Bind(wx.EVT_CHECKBOX, self.OnPolygon, id = self.unknown.GetId())
 
 
     def OnPolygons(self, event):

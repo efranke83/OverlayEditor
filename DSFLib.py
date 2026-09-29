@@ -1,20 +1,22 @@
 from collections import defaultdict	# Requires Python 2.5
 from math import cos, floor, pi, radians
-from numpy import ndarray, array, arange, concatenate, choose, cumsum, empty, fromstring, insert, logical_and, logical_or, repeat, roll, unique, vstack, where, zeros, float32, uint16, uint32
-from os import mkdir, popen3, rename, unlink, SEEK_CUR, SEEK_END
+from numpy import ndarray, array, arange, concatenate, choose, cumsum, empty, frombuffer, insert, logical_and, logical_or, repeat, roll, unique, vstack, where, zeros, float32, uint16, uint32
+from os import mkdir, rename, unlink, SEEK_CUR, SEEK_END
 from os.path import basename, curdir, dirname, exists, expanduser, isdir, join, normpath, pardir, sep
+from shutil import which
 from struct import unpack
 from sys import platform, getfilesystemencoding
-from tempfile import gettempdir
+from tempfile import gettempdir, TemporaryDirectory
+import subprocess
 from OpenGL.GL import GLuint
 import numpy
 import types
 import time
 try:
-    from py7zlib import Archive7z
-    from cStringIO import StringIO
+    import py7zr
+    from io import BytesIO
 except:
-    Archive7z=False	# not available packaged in most Linux distros
+    py7zr=None	# fall back to 7z command-line tool
 if __debug__:
     from traceback import print_exc
 
@@ -61,31 +63,30 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
     wantmesh = not wantoverlay
     baddsf=(0, "Invalid DSF file", path)
 
-    if __debug__: print path.encode(getfilesystemencoding() or 'utf-8')
-    h=file(path, 'rb')
+    if __debug__: print(path.encode(getfilesystemencoding() or 'utf-8'))
+    h=open(path, 'rb')
     sig=h.read(8)
-    if sig.startswith('7z\xBC\xAF\x27\x1C'):	# X-Plane 10 compressed
-        if __debug__: clock=time.clock()
-        if Archive7z:
-            h.seek(0)
-            data=Archive7z(h).getmember(basename(path)).read()
+    if sig.startswith(b'7z\xBC\xAF\x27\x1C'):	# X-Plane 10 compressed
+        if __debug__: clock=time.perf_counter()
+        if py7zr:
             h.close()
-            h=StringIO(data)
+            with TemporaryDirectory() as tmpdir:
+                with py7zr.SevenZipFile(path, 'r') as archive:
+                    archive.extractall(path=tmpdir)
+                with open(join(tmpdir, basename(path)), 'rb') as f:
+                    h=BytesIO(f.read())
         else:
             h.close()
-            cmds=exists('/usr/bin/7zr') and '/usr/bin/7zr' or '/usr/bin/7za'
-            cmds='%s e "%s" -o"%s" -y' % (cmds, path, gettempdir())
-            (i,o,e)=popen3(cmds)
-            i.close()
-            err=o.read()
-            err+=e.read()
-            o.close()
-            e.close()
-            h=file(join(gettempdir(), basename(path)), 'rb')
-        if __debug__: print "%6.3f time in decompression" % (time.clock()-clock)
+            sevenzip=which('7z') or which('7za') or which('7zr') or which('7zz')
+            if not sevenzip:
+                raise IOError(0, 'Compressed DSF: install the py7zr Python package or 7-Zip', path)
+            subprocess.run([sevenzip, 'e', path, '-o'+gettempdir(), '-y'],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            h=open(join(gettempdir(), basename(path)), 'rb')
+        if __debug__: print("%6.3f time in decompression" % (time.perf_counter()-clock))
         sig=h.read(8)
-    if sig!='XPLNEDSF' or unpack('<I',h.read(4))!=(1,):
-        raise IOError, baddsf
+    if sig!=b'XPLNEDSF' or unpack('<I',h.read(4))!=(1,):
+        raise IOError(baddsf)
 
     # scan for contents
     table={}
@@ -98,21 +99,21 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
         (c,l)=unpack('<4sI', d)
         table[c]=p+4
         p+=l
-    if __debug__: print table
-    if not 'DAEH' in table or not 'NFED' in table or not 'DOEG' in table or not 'SDMC' in table:
-        raise IOError, baddsf
+    if __debug__: print(table)
+    if not b'DAEH' in table or not b'NFED' in table or not b'DOEG' in table or not b'SDMC' in table:
+        raise IOError(baddsf)
 
     # header
-    h.seek(table['DAEH'])
+    h.seek(table[b'DAEH'])
     (l,)=unpack('<I', h.read(4))
     headend=h.tell()+l-8
-    if h.read(4)!='PORP':
-        raise IOError, baddsf
+    if h.read(4)!=b'PORP':
+        raise IOError(baddsf)
     (l,)=unpack('<I', h.read(4))
     placements=[]
     nets = defaultdict(list)
     mesh = defaultdict(list)
-    c=h.read(l-9).split('\0')
+    c=h.read(l-9).decode('latin1').split('\0')
     h.read(1)
     overlay=0
     for i in range(0, len(c)-1, 2):
@@ -137,7 +138,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
     h.seek(headend)
 
     # Definitions Atom
-    h.seek(table['NFED'])
+    h.seek(table[b'NFED'])
     (l,)=unpack('<I', h.read(4))
     defnend=h.tell()+l-8
     terrain=objects=polygons=networks=rasternames=[]
@@ -146,20 +147,20 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
         (l,)=unpack('<I', h.read(4))
         if l==8:
             pass	# empty
-        elif c=='TRET':
-            terrain=h.read(l-9).replace('\\','/').replace(':','/').split('\0')
+        elif c==b'TRET':
+            terrain=h.read(l-9).decode('latin1').replace('\\','/').replace(':','/').split('\0')
             h.read(1)
-        elif c=='TJBO':
-            objects=[x.decode() for x in h.read(l-9).replace('\\','/').replace(':','/').split('\0')]	# X-Plane only supports ASCII
+        elif c==b'TJBO':
+            objects=[x for x in h.read(l-9).decode('ascii').replace('\\','/').replace(':','/').split('\0')]	# X-Plane only supports ASCII
             h.read(1)
-        elif c=='YLOP':
-            polygons=[x.decode() for x in h.read(l-9).replace('\\','/').replace(':','/').split('\0')]	# X-Plane only supports ASCII
+        elif c==b'YLOP':
+            polygons=[x for x in h.read(l-9).decode('ascii').replace('\\','/').replace(':','/').split('\0')]	# X-Plane only supports ASCII
             h.read(1)
-        elif c=='WTEN':
-            networks=h.read(l-9).replace('\\','/').replace(':','/').split('\0')
+        elif c==b'WTEN':
+            networks=h.read(l-9).decode('latin1').replace('\\','/').replace(':','/').split('\0')
             h.read(1)
-        elif c=='NMED':
-            rasternames=h.read(l-9).replace('\\','/').replace(':','/').split('\0')
+        elif c==b'NMED':
+            rasternames=h.read(l-9).decode('latin1').replace('\\','/').replace(':','/').split('\0')
             h.read(1)
         else:
             h.seek(l-8, 1)
@@ -167,15 +168,15 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
     # We only understand a limited set of v10-style networks
     if networks and networks!=[NetworkDef.DEFAULTFILE]:
         if wantoverlay and not bbox:
-            raise IOError, (0, 'Unsupported network: %s' % ', '.join(networks))
+            raise IOError(0, 'Unsupported network: %s' % ', '.join(networks))
         else:
             skipnetworks = True
     else:
         skipnetworks = False
 
     # Geodata Atom
-    if __debug__: clock=time.clock()	# Processor time
-    h.seek(table['DOEG'])
+    if __debug__: clock=time.perf_counter()	# Processor time
+    h.seek(table[b'DOEG'])
     (l,)=unpack('<I', h.read(4))
     geodend=h.tell()+l-8
     pool=[]
@@ -185,10 +186,10 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
     while h.tell()<geodend:
         c=h.read(4)
         (l,)=unpack('<I', h.read(4))
-        if skipnetworks and c in ['23OP','23CS']:
+        if skipnetworks and c in [b'23OP',b'23CS']:
             h.seek(l-8, 1)	# Skip network data
-        elif c in ['LOOP','23OP']:
-            if c=='LOOP':
+        elif c in [b'LOOP',b'23OP']:
+            if c==b'LOOP':
                 poolkind=pool
                 fmt='<H'
                 ifmt=uint16
@@ -213,25 +214,25 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
                             thispool[offset:offset+(r&127),i] = d
                             offset += (r&127)
                         else:		# non-repeat
-                            thispool[offset:offset+r,i] = fromstring(h.read(r*size), fmt)
+                            thispool[offset:offset+r,i] = frombuffer(h.read(r*size), fmt)
                             offset += r
                 else:		# raw
-                    thispool[:,i] = fromstring(h.read(n*size), fmt)
+                    thispool[:,i] = frombuffer(h.read(n*size), fmt)
                 if e&1:		# differenced
                     thispool[:,i] = cumsum(thispool[:,i], dtype=ifmt)
             poolkind.append(thispool)
-        elif c=='LACS':
-            scal.append(fromstring(h.read(l-8), '<f').reshape(-1,2))
+        elif c==b'LACS':
+            scal.append(frombuffer(h.read(l-8), '<f').reshape(-1,2))
             #if __debug__: print c,scal[-1]
-        elif c=='23CS':
-            sc32.append(fromstring(h.read(l-8), '<f').reshape(-1,2))
+        elif c==b'23CS':
+            sc32.append(frombuffer(h.read(l-8), '<f').reshape(-1,2))
             #if __debug__: print c,sc32[-1]
         else:
             h.seek(l-8, 1)
-    if __debug__: print "%6.3f time in GEOD atom" % (time.clock()-clock)
+    if __debug__: print("%6.3f time in GEOD atom" % (time.perf_counter()-clock))
     
     # Rescale pools
-    if __debug__: clock=time.clock()			# Processor time
+    if __debug__: clock=time.perf_counter()			# Processor time
     for i in range(len(pool)):				# number of pools
         curpool = pool[i]
         curscale= scal[i]
@@ -257,21 +258,21 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
     while po32 and not len(po32[-1]): po32.pop()	# v10 DSFs have a bogus zero-dimensioned pool at the end
     if po32:
         if len(po32)!=1 or sc32[0].shape!=(4,2):
-            raise IOError, baddsf			# code below is optimized for one big pool
+            raise IOError(baddsf)			# code below is optimized for one big pool
         if wantoverlay:
             newpool = empty((len(po32[0]),3), float)	# Drop junction IDs. Need double precision for placements
             for plane in range(3):
                 (scale,offset) = sc32[0][plane]
-                newpool[:,plane] = po32[0][:,plane] * (scale/0xffffffffL) + float(offset)
+                newpool[:,plane] = po32[0][:,plane] * (scale/0xffffffff) + float(offset)
             po32 = newpool
         else:
             # convert to local coords if we just want network lines. Do calculations in double, store result as single.
             centrelat = south+0.5
             centrelon = west+0.5
             newpool = empty((len(po32[0]),6), float32)	# drop junction IDs, add space for color
-            lat = po32[0][:,1] * (sc32[0][1][0]/0xffffffffL) + float(sc32[0][1][1])	# double
-            newpool[:,0] =(po32[0][:,0] * onedeg*(sc32[0][0][0]/0xffffffffL) + onedeg*(sc32[0][0][1] - centrelon)) * numpy.cos(numpy.radians(lat))	# lon -> x
-            newpool[:,1] = po32[0][:,2] * (sc32[0][2][0]/0xffffffffL) + float(sc32[0][2][1])	# y
+            lat = po32[0][:,1] * (sc32[0][1][0]/0xffffffff) + float(sc32[0][1][1])	# double
+            newpool[:,0] =(po32[0][:,0] * onedeg*(sc32[0][0][0]/0xffffffff) + onedeg*(sc32[0][0][1] - centrelon)) * numpy.cos(numpy.radians(lat))	# lon -> x
+            newpool[:,1] = po32[0][:,2] * (sc32[0][2][0]/0xffffffff) + float(sc32[0][2][1])	# y
             newpool[:,2] = onedeg*centrelat - onedeg*lat	# lat -> z
             if __debug__:
                 assert not sc32[0][3].any()		# Junction IDs are unscaled
@@ -279,37 +280,37 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             po32 = newpool
 
     if __debug__:
-        print "%6.3f time in rescale" % (time.clock()-clock)
+        print("%6.3f time in rescale" % (time.perf_counter()-clock))
         total = 0
         longest = 0
         for p in pool:
             total += len(p)
             longest = max(longest, len(p))
-        print 'pool:', len(pool), 'Avg:', total/(len(pool) or 1), 'Max:', longest
-        print 'po32:', len(po32)
+        print('pool:', len(pool), 'Avg:', total/(len(pool) or 1), 'Max:', longest)
+        print('po32:', len(po32))
 
     # X-Plane 10 raster data
     raster={}
     elev=elevwidth=elevheight=None
-    if 'SMED' in table:
-        if __debug__: clock=time.clock()
-        h.seek(table['SMED'])
+    if b'SMED' in table:
+        if __debug__: clock=time.perf_counter()
+        h.seek(table[b'SMED'])
         (l,)=unpack('<I', h.read(4))
         demsend=h.tell()+l-8
         layerno=0
         while h.tell()<demsend:
-            if h.read(4)!='IMED': raise IOError, baddsf
+            if h.read(4)!=b'IMED': raise IOError(baddsf)
             (l,)=unpack('<I', h.read(4))
             (ver,bpp,flags,width,height,scale,offset)=unpack('<BBHIIff', h.read(20))
-            if __debug__: print 'IMED', ver, bpp, flags, width, height, scale, offset, rasternames[layerno]
-            if h.read(4)!='DMED': raise IOError, baddsf
+            if __debug__: print('IMED', ver, bpp, flags, width, height, scale, offset, rasternames[layerno])
+            if h.read(4)!=b'DMED': raise IOError(baddsf)
             (l,)=unpack('<I', h.read(4))
             assert l==8+bpp*width*height
             if flags&3==0:	# float
                 fmt='f'
                 assert bpp==4
             elif flags&3==3:
-                raise IOError, baddsf
+                raise IOError(baddsf)
             else:		# signed
                 if bpp==1:
                     fmt='b'
@@ -318,10 +319,10 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
                 elif bpp==4:
                     fmt='i'
                 else:
-                    raise IOError, baddsf
+                    raise IOError(baddsf)
                 if flags&3==2:	# unsigned
                     fmt=fmt.upper()
-            data = fromstring(h.read(bpp*width*height), '<'+fmt).reshape(width,height)
+            data = frombuffer(h.read(bpp*width*height), '<'+fmt).reshape(width,height)
             raster[rasternames[layerno]]=data
             if rasternames[layerno]=='elevation':	# we're only interested in elevation
                 assert flags&4				# algorithm below assumes post-centric data
@@ -330,11 +331,11 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
                 elevwidth=width-1
                 elevheight=height-1
             layerno+=1
-        if __debug__: print "%6.3f time in DEMS atom" % (time.clock()-clock)
+        if __debug__: print("%6.3f time in DEMS atom" % (time.perf_counter()-clock))
 
     # Commands Atom
-    if __debug__: clock=time.clock()	# Processor time
-    h.seek(table['SDMC'])
+    if __debug__: clock=time.perf_counter()	# Processor time
+    h.seek(table[b'SDMC'])
     (l,)=unpack('<I', h.read(4))
     cmdsend=h.tell()+l-8
     curpool=0
@@ -379,11 +380,11 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
                 h.read(l*2)
             elif wantoverlay:
                 assert curpool==0, curpool
-                placements.append(Network(netname, 0, [[Node(p) for p in po32[netbase+fromstring(h.read(l*2), '<H').astype(int)]]]))
+                placements.append(Network(netname, 0, [[Node(p) for p in po32[netbase+frombuffer(h.read(l*2), '<H').astype(int)]]]))
             else:
                 assert curpool==0, curpool
                 #assert not nodes[1:-2,3].any(), nodes	# Only handle single complete chain
-                nets[netcolor].append(po32[netbase+fromstring(h.read(l*2), '<H').astype(int)])
+                nets[netcolor].append(po32[netbase+frombuffer(h.read(l*2), '<H').astype(int)])
 
         elif c==11:	# Network Chain 32 (KSEA demo terrain uses this one too)
             (l,)=unpack('<B', h.read(1))
@@ -392,11 +393,11 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
                 h.read(l*4)
             elif wantoverlay:
                 assert curpool==0, curpool
-                placements.append(Network(netname, 0, [[Node(p) for p in po32[fromstring(h.read(l*4), '<I')]]]))
+                placements.append(Network(netname, 0, [[Node(p) for p in po32[frombuffer(h.read(l*4), '<I')]]]))
             else:
                 assert curpool==0, curpool
                 #assert not nodes[1:-2,3].any(), nodes	# Only handle single complete chain
-                nets[netcolor].append(po32[fromstring(h.read(l*4), '<I')])
+                nets[netcolor].append(po32[frombuffer(h.read(l*4), '<I')])
 
         elif c==13:	# Polygon Range (DSF2Text uses this one)
             (param,first,last)=unpack('<HHH', h.read(6))
@@ -427,7 +428,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             (l,)=unpack('<B', h.read(1))
             #if __debug__: print '27: Triangle strip %d' % l
             if flags&1 and wantmesh:
-                curpatch.append(array([pool[p][d] for (p,d) in fromstring(h.read(l*4), '<H').reshape(-1,2)])[stripindices[l]])
+                curpatch.append(array([pool[p][d] for (p,d) in frombuffer(h.read(l*4), '<H').reshape(-1,2)])[stripindices[l]])
                 assert len(curpatch[-1]) == 3*(l-2), len(curpatch[-1])
             else:
                 h.seek(l*4, 1)
@@ -484,7 +485,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
                 (d,)=unpack('<H', h.read(2))
                 p=pool[curpool][d]
                 winding.append(p.tolist())
-            placements.append(Polygon,factory(polygons[idx], param, [winding]))
+            placements.append(Polygon.factory(polygons[idx], param, [winding]))
             
         elif c==14:	# Nested Polygon
             (param,n)=unpack('<HB', h.read(3))
@@ -525,7 +526,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             (l,)=unpack('<B', h.read(1))
             #if __debug__: print '23: Triangles %d' % l
             if flags&1 and wantmesh:
-                curpatch.append(pool[curpool][fromstring(h.read(l*2), '<H')])
+                curpatch.append(pool[curpool][frombuffer(h.read(l*2), '<H')])
                 assert len(curpatch[-1]) == l, len(curpatch[-1])
             else:
                 h.seek(l*2, 1)
@@ -534,7 +535,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             (l,)=unpack('<B', h.read(1))
             #if __debug__: print '24: Triangles %d' % l
             if flags&1 and wantmesh:
-                curpatch.append(array([pool[p][d] for (p,d) in fromstring(h.read(l*4), '<H').reshape(-1,2)]))
+                curpatch.append(array([pool[p][d] for (p,d) in frombuffer(h.read(l*4), '<H').reshape(-1,2)]))
                 assert len(curpatch[-1]) == l, len(curpatch[-1])
             else:
                 h.seek(l*4, 1)
@@ -550,7 +551,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             (l,)=unpack('<B', h.read(1))
             #if __debug__: print '26: Triangle strip %d' % l
             if flags&1 and wantmesh:
-                curpatch.append(pool[curpool][fromstring(h.read(l*2), '<H')[stripindices[l]]])
+                curpatch.append(pool[curpool][frombuffer(h.read(l*2), '<H')[stripindices[l]]])
                 assert len(curpatch[-1]) == 3*(l-2), len(curpatch[-1])
             else:
                 h.seek(l*2, 1)
@@ -559,7 +560,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             (l,)=unpack('<B', h.read(1))
             #if __debug__: print '29: Triangle fan %d' % l
             if flags&1 and wantmesh:
-                curpatch.append(pool[curpool][fromstring(h.read(l*2), '<H')[fanindices[l]]])
+                curpatch.append(pool[curpool][frombuffer(h.read(l*2), '<H')[fanindices[l]]])
                 assert len(curpatch[-1]) == 3*(l-2), len(curpatch[-1])
             else:
                 h.seek(l*2, 1)
@@ -568,7 +569,7 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             (l,)=unpack('<B', h.read(1))
             #if __debug__: print '30: Triangle fan %d' % l
             if flags&1 and wantmesh:
-                curpatch.append(array([pool[p][d] for (p,d) in fromstring(h.read(l*4), '<H').reshape(-1,2)])[fanindices[l]])
+                curpatch.append(array([pool[p][d] for (p,d) in frombuffer(h.read(l*4), '<H').reshape(-1,2)])[fanindices[l]])
                 assert len(curpatch[-1]) == 3*(l-2), len(curpatch[-1])
             else:
                 h.seek(l*4, 1)
@@ -593,27 +594,27 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             h.read(l)
             
         else:
-            if __debug__: print "Unrecognised command (%d) at %x" % (c, h.tell()-1)
-            raise IOError, (c, "Unrecognised command (%d)" % c, path)
+            if __debug__: print("Unrecognised command (%d) at %x" % (c, h.tell()-1))
+            raise IOError(c, "Unrecognised command (%d)" % c, path)
 
     # Last one
     makemesh(mesh,path,curter,curpatch,south,west,elev,elevwidth,elevheight,terrains,tercache)
 
     if __debug__:
-        print "%6.3f time in CMDS atom" % (time.clock()-clock)
-        print 'Stats:'
-        for cmd in sorted(cmds.keys()): print cmd, cmds[cmd]
-        if not wantoverlay: print "%d patches, avg subsize %s" % (makemesh.count, makemesh.total/makemesh.count)
+        print("%6.3f time in CMDS atom" % (time.perf_counter()-clock))
+        print('Stats:')
+        for cmd in sorted(cmds.keys()): print(cmd, cmds[cmd])
+        if not wantoverlay: print("%d patches, avg subsize %s" % (makemesh.count, makemesh.total/makemesh.count))
     h.close()
 
     # consolidate mesh
-    for k,v in mesh.iteritems():
+    for k,v in mesh.items():
         mesh[k] = concatenate(v)
 
     if len(terrain)>1 and 'g2xpl' in terrain[1]:
         # Post-processing for g2xpl-generated meshes. This is slow so only do it if a g2xpl texture is used.
-        if __debug__: clock=time.clock()
-        for k,v in mesh.iteritems():
+        if __debug__: clock=time.perf_counter()
+        for k,v in mesh.items():
             # sort vertices of each triangle
             dtype = [('x1',float32), ('y1',float32), ('z1',float32), ('u1',float32), ('v1',float32),
                      ('x2',float32), ('y2',float32), ('z2',float32), ('u2',float32), ('v2',float32),
@@ -633,14 +634,14 @@ def readDSF(path, netdefs, terrains, bbox=None, bytype=None):
             # http://mail.scipy.org/pipermail/numpy-discussion/2010-September/052877.html
             v = unique(v)
             mesh[k] = v.view(float32).reshape((-1,5))
-        if __debug__: print "%6.3f time in g2xpl post-processing" % (time.clock()-clock)
+        if __debug__: print("%6.3f time in g2xpl post-processing" % (time.perf_counter()-clock))
 
     # apply colors to network points, consolidate and create indices for drawing
     # FIXME: speed this up
     if nets:
         counts = []	# points in each chain
         newnets = []
-        for color, cnets in nets.iteritems():
+        for color, cnets in nets.items():
             counts.extend([len(chain) for chain in cnets])
             cnets = vstack(cnets)
             cnets[:,3:6] = color	# apply color across all points
@@ -711,7 +712,7 @@ def makemesh(mesh,path,ter,patch,south,west,elev,elevwidth,elevheight,terrains,t
                 phys=terrains[ter]
             else:		# Package-specific terrain
                 phys=normpath(join(dirname(path), pardir, pardir, ter))
-            h=file(phys, 'rU')
+            h=open(phys, 'r')
             if not (h.readline().strip() in ['I','A'] and
                     h.readline().strip()=='800' and
                     h.readline().strip()=='TERRAIN'):
@@ -736,7 +737,7 @@ def makemesh(mesh,path,ter,patch,south,west,elev,elevwidth,elevheight,terrains,t
             h.close()
         except:
             if __debug__:
-                print 'Failed to load terrain "%s"' % ter
+                print('Failed to load terrain "%s"' % ter)
                 print_exc()
         tercache[ter]=(texture, wrap, angle, xscale, zscale)
 
@@ -814,7 +815,7 @@ def makemesh(mesh,path,ter,patch,south,west,elev,elevwidth,elevheight,terrains,t
 
 def writeDSF(dsfdir, key, placements, netfile):
     (south,west)=key
-    tiledir=join(dsfdir, "%+02d0%+03d0" % (int(south/10), int(west/10)))
+    tiledir=join(dsfdir, "%+02d0%+03d0" % (south//10, west//10))
     tilename=join(tiledir, "%+03d%+04d" % (south,west))
     if exists(tilename+'.dsf'):
         if exists(tilename+'.dsf.bak'): unlink(tilename+'.dsf.bak')
@@ -826,7 +827,7 @@ def writeDSF(dsfdir, key, placements, netfile):
     if not isdir(tiledir): mkdir(tiledir)
 
     tmp=join(gettempdir(), "%+03d%+04d.txt" % (south,west))
-    h=file(tmp, 'wt')
+    h=open(tmp, 'wt')
     h.write('I\n800\nDSF2TEXT\n\n')
     h.write('PROPERTY\tsim/planet\tearth\n')
     h.write('PROPERTY\tsim/overlay\t1\n')
@@ -837,7 +838,7 @@ def writeDSF(dsfdir, key, placements, netfile):
 
     objects=[]
     polygons=[]
-    excludetoken = dict((v,k) for k,v in Exclude.NAMES.iteritems())
+    excludetoken = dict((v,k) for k,v in Exclude.NAMES.items())
     for placement in placements:
         if isinstance(placement,Object):
             objects.append(placement)
@@ -881,7 +882,7 @@ def writeDSF(dsfdir, key, placements, netfile):
         for node in [poly.nodes[0][0], poly.nodes[0][-1]]:
             junctions[(node.lon, node.lat)]=True
     jnum=1
-    for j in junctions.keys():
+    for j in list(junctions.keys()):
         junctions[j]=jnum
         jnum+=1
 
@@ -906,19 +907,14 @@ def writeDSF(dsfdir, key, placements, netfile):
     
     h.close()
     if platform=='win32':
-        # No reliable way to encode non-ASCII pathnames, so use tempdir which appears safe. This is apparently fixed in Python 3.
         tmp2=join(gettempdir(), "%+03d%+04d.dsf" % (south,west))
-        cmds=('%s -text2dsf "%s" "%s"' % (dsftool, tmp, tmp2)).encode('mbcs')
+        output=tmp2
     else:
-        # See "QUOTING" in bash(1)
-        cmds='%s -text2dsf "%s" "%s.dsf"' % (dsftool, tmp, tilename.replace('\\','\\\\').replace('"','\\"').replace("$", "\\$").replace("`", "\\`"))
-    if __debug__: print cmds
-    (i,o,e)=popen3(cmds)
-    i.close()
-    err=o.read()
-    err+=e.read()
-    o.close()
-    e.close()
+        output=tilename+'.dsf'
+    command=[dsftool, '-text2dsf', tmp, output]
+    if __debug__: print(command)
+    result=subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    err=result.stdout+result.stderr
     if platform=='win32' and exists(join(gettempdir(), "%+03d%+04d.dsf" % (south,west))):
         rename(tmp2, tilename+'.dsf')
     if not exists(tilename+'.dsf'):
@@ -926,7 +922,7 @@ def writeDSF(dsfdir, key, placements, netfile):
             rename(tilename+'.dsf.bak', tilename+'.dsf')
         elif exists(tilename+'.DSF.BAK'):
             rename(tilename+'.DSF.BAK', tilename+'.DSF')
-        if __debug__: print err
+        if __debug__: print(err)
         err=err.strip().split('\n')
         coords=''
         for line in err:
@@ -940,5 +936,5 @@ def writeDSF(dsfdir, key, placements, netfile):
                 err=err[-2].strip()	# last line reports line number within source code - not useful
             else:
                 err=err[0].strip()	# only one line - report it
-        raise IOError, (0, err)
+        raise IOError(0, err)
     if not __debug__: unlink(tmp)	# Delete temp file if successful. TODO mail this file

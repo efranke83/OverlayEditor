@@ -82,12 +82,12 @@ def importpaths(pkgpath, paths):
             raise IOError(0, "Can't import an entire folder; select individual files instead.", path)
         if path.lower().startswith(pkgpath.lower()):
             raise IOError(0, "Can't import objects from the same package!", path)
-        basename(path).decode()	# names must be ASCII only - may raise UnicodeError
+        basename(path).encode('ascii')	# names must be ASCII only - may raise UnicodeError
         (name,ext)=splitext(basename(path))
         if ext.lower() in ['.dds', '.png']:
             # Importing a texture as a draped polygon
             f=join(gettempdir(), name+'.pol')
-            h=file(f, 'wt')
+            h=open(f, 'wt')
             h.write((platform=='darwin' and 'A\n' or 'I\n') + '850\nDRAPED_POLYGON\n\nTEXTURE_NOWRAP\t%s\nSCALE\t25 25\n' % basename(path))
             h.close()
             retval.append((f, join(newpath, name+'.pol')))
@@ -97,17 +97,17 @@ def importpaths(pkgpath, paths):
                     retval.append((f, n))
         elif ext.lower() not in [ObjectDef.OBJECT, AutoGenPointDef.AGP, PolygonDef.FOREST, PolygonDef.FACADE, PolygonDef.LINE, PolygonDef.DRAPED]:
             # we can only handle non-compound types
-            raise IOError, (0, "Can't import this type of file.", path)
+            raise IOError(0, "Can't import this type of file.", path)
         else:
             # Import some kind of object
             retval.append((path, join(newpath, basename(path))))
             badobj=(0, "This is not a valid X-Plane file.", path)
-            h=codecs.open(path, 'rU', 'latin1')
-            if not h.readline()[0] in ['I','A']: raise IOError, badobj
+            h=codecs.open(path, 'r', 'latin1')
+            if not h.readline()[0] in ['I','A']: raise IOError(badobj)
             c=h.readline().split()
-            if not c: raise IOError, badobj
+            if not c: raise IOError(badobj)
             version=c[0]
-            if not version in ['2', '700', '800', '850', '1000']: raise IOError, badobj
+            if not version in ['2', '700', '800', '850', '1000']: raise IOError(badobj)
             if version!='2':
                 c=h.readline().split()
                 if not c or not (c[0]=='OBJ' or
@@ -116,11 +116,11 @@ def importpaths(pkgpath, paths):
                                  (c[0]=='FOREST' and version=='800') or
                                  (c[0]=='LINE_PAINT' and version=='850') or
                                  (c[0]=='DRAPED_POLYGON' and version=='850')):
-                    raise IOError, (0, "Can't import this type of file", path)
+                    raise IOError(0, "Can't import this type of file", path)
             if version in ['2','700']:
                 while True:
                     line=h.readline()
-                    if not line: raise IOError, badobj
+                    if not line: raise IOError(badobj)
                     line=line.strip()
                     if line:
                         if '//' in line:
@@ -157,7 +157,7 @@ def importpaths(pkgpath, paths):
                             paths.append(join(dirname(path), c[1]))
                         elif __debug__:
                             # skip missing children - might be a library object, but if not then a UI becoms cumbersome
-                            print 'skipping %s in %s' % (c[1], path)
+                            print('skipping %s in %s' % (c[1], path))
                     elif c[0]=='VT':
                         break	# Stop at first vertex
             h.close()
@@ -177,8 +177,8 @@ def importobjs(pkgpath, files):
             continue
 
         # Preserve comments, copyrights etc
-        h=file(src, 'rU')
-        w=file(dst, 'wt')
+        h=open(src, 'r')
+        w=open(dst, 'wt')
         line=h.readline().strip()		# A or I
         w.write((platform=='darwin' and 'A' or 'I')+line[1:]+'\n')
         line=h.readline().strip()		# version
@@ -224,7 +224,7 @@ def samefile(src, dst):
     try:
         digest=[]
         for f in [dst, src]:
-            h=file(f, 'rb')
+            h=open(f, 'rb')
             d=h.read()
             h.close()
             digest.append(md5(d).hexdigest())
@@ -240,11 +240,11 @@ def doimport(paths, palette):
     pkgpath = glob(join(prefs.xplane, gcustom, prefs.package))[0]
     try:
         files=importpaths(pkgpath, paths)
-    except EnvironmentError, e:
+    except EnvironmentError as e:
         if __debug__: print_exc()
         myMessageBox(str(e.strerror), "Can't import %s" % e.filename, wx.ICON_ERROR|wx.OK, palette.frame)
         return False
-    except UnicodeError, e:
+    except UnicodeError as e:
         if __debug__: print_exc()
         myMessageBox('Filename uses non-ASCII characters.', "Can't import %s." % e.object, wx.ICON_ERROR|wx.OK, palette.frame)
         return False
@@ -269,7 +269,7 @@ def doimport(paths, palette):
 
     try:
         importobjs(pkgpath, files)
-    except EnvironmentError, e:
+    except EnvironmentError as e:
         if __debug__: print_exc()
         myMessageBox(str(e.strerror), "Can't import %s." % e.filename, wx.ICON_ERROR|wx.OK, palette.frame)
         return False

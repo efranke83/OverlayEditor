@@ -36,13 +36,13 @@ class PaletteDropTarget(wx.FileDropTarget):
     def __init__(self, palette):
         wx.FileDropTarget.__init__(self)
         self.palette = palette
-        self.badcursor = wx.StockCursor(wx.CURSOR_NO_ENTRY)
+        self.badcursor = wx.Cursor(wx.CURSOR_NO_ENTRY)
 
     def OnDropFiles(self, x, y, paths):
         files = doimport(paths, self.palette)
         if files is True:
             # do this instead of a direct Reload so the drop animation can complete first
-            wx.PostEvent(self.palette.frame.toolbar, wx.PyCommandEvent(wx.EVT_TOOL.typeId, wx.ID_REFRESH))
+            wx.PostEvent(self.palette.frame.toolbar, wx.CommandEvent(wx.EVT_TOOL.typeId, wx.ID_REFRESH))
         elif files:
             first = None
             pkgpath = glob(join(prefs.xplane, gcustom, prefs.package))[0]
@@ -68,7 +68,7 @@ class PaletteListBox(wx.VListBox):
     def __init__(self, parent, id, style, tabname, tabno, objects, pkgdir):
         if platform=='win32': style|=wx.ALWAYS_SHOW_SB	# fails on GTK
         wx.VListBox.__init__(self, parent, id, style=style)
-        self.font=wx.SystemSettings_GetFont(wx.SYS_DEFAULT_GUI_FONT)
+        self.font=wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
         if platform.startswith('linux'):
             self.font.SetPointSize(10)	# Default is too big on Linux
         self.SetFont(self.font)
@@ -76,17 +76,17 @@ class PaletteListBox(wx.VListBox):
         if platform.startswith('linux'):
             self.height-=1
         self.imgs=parent.imgs
-        self.actfg = platform=='darwin' and wx.Colour(255,255,255) or wx.SystemSettings_GetColour(wx.SYS_COLOUR_HIGHLIGHTTEXT)
-        self.inafg = wx.SystemSettings_GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+        self.actfg = platform=='darwin' and wx.Colour(255,255,255) or wx.SystemSettings.GetColour(wx.SYS_COLOUR_HIGHLIGHTTEXT)
+        self.inafg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
         self.indent=4
         self.parent=parent
         self.tabname=tabname
         self.tabno=tabno
         self.pkgdir=pkgdir
         self.populate(objects)
-        wx.EVT_LISTBOX(self, self.GetId(), self.parent.OnChoice)
-        wx.EVT_KEY_DOWN(self, self.parent.palette.OnKeyDown)
-        wx.EVT_SET_FOCUS(self, self.parent.palette.OnSetFocus)
+        self.Bind(wx.EVT_LISTBOX, self.parent.OnChoice, id = self.GetId())
+        self.Bind(wx.EVT_KEY_DOWN, self.parent.palette.OnKeyDown)
+        self.Bind(wx.EVT_SET_FOCUS, self.parent.palette.OnSetFocus)
         self.SetDropTarget(PaletteDropTarget(self.parent.palette))
 
     def populate(self, objects):
@@ -99,8 +99,8 @@ class PaletteListBox(wx.VListBox):
             self.choices = [(self.parent.imgno_exc, name, name) for name in objects]
             self.SetItemCount(len(self.choices))
         else:
-            names=objects.keys()
-            for realname,entry in objects.iteritems():
+            names=list(objects.keys())
+            for realname,entry in objects.items():
                 name,ext = splitext(realname)	# display name
                 ext = ext.lower()
                 try:
@@ -121,7 +121,7 @@ class PaletteListBox(wx.VListBox):
                         if self.tabno==0 and self.pkgdir:
                             # find orthos - assume library objects aren't
                             try:
-                                h=file(join(self.pkgdir,entry.file), 'rU')
+                                h=open(join(self.pkgdir,entry.file), 'r')
                                 for line in h:
                                     line=line.strip()
                                     if line.startswith('TEXTURE_NOWRAP') or line.startswith('TEXTURE_LIT_NOWRAP'):
@@ -151,7 +151,7 @@ class PaletteListBox(wx.VListBox):
             self.SetItemCount(len(self.choices))
 
         # sort according to display name and set up quick lookup
-        self.choices.sort(lambda x,y: cmp(x[1].lower(), y[1].lower()))
+        self.choices.sort(key=lambda x: x[1].lower())
         for i in range(len(self.choices)):
             (imgno, name, realname)=self.choices[i]
             if self.tabno==0 or realname not in self.parent.lookup:
@@ -170,7 +170,7 @@ class PaletteListBox(wx.VListBox):
         dc.SetTextForeground(self.GetSelection()==n and self.actfg or self.inafg)
         (imgno, name, realname)=self.choices[n]
         assert 0<=imgno<self.imgs.GetImageCount(), "Palette imgno %d out of range for %s (%s)" % (imgno, name, realname)
-        self.imgs.Draw(imgno, dc, rect.x+self.indent, rect.y + (rect.height - self.imgs.GetSize(imgno)[1])/2, wx.IMAGELIST_DRAW_TRANSPARENT, True)
+        self.imgs.Draw(imgno, dc, rect.x+self.indent, rect.y + (rect.height - self.imgs.GetSize(imgno)[1])//2, wx.IMAGELIST_DRAW_TRANSPARENT, True)
         dc.DrawText(name, rect.x+12+2*self.indent, rect.y)
 
     def OnDrawBackground(self, dc, rect, n):
@@ -227,18 +227,18 @@ class PaletteChoicebook(wx.Choicebook):
         self.imgs.Add(wx.Bitmap("Resources/exc.png", wx.BITMAP_TYPE_PNG))
         self.imgno_bad = self.imgs.GetImageCount()
         self.imgs.Add(wx.Bitmap("Resources/bad.png", wx.BITMAP_TYPE_PNG))	# bad assumed below to be last
-        wx.EVT_KEY_DOWN(self, self.palette.OnKeyDown)	# does nothing on Windows
-        wx.EVT_SET_FOCUS(self, self.palette.OnSetFocus)
+        self.Bind(wx.EVT_KEY_DOWN, self.palette.OnKeyDown)	# does nothing on Windows
+        self.Bind(wx.EVT_SET_FOCUS, self.palette.OnSetFocus)
         if 'GetChoiceCtrl' in dir(self):	# not available on wxMac 2.5
             ctrl = self.GetChoiceCtrl()
             if platform=='win32':
                 pass
             elif platform=='darwin':
-                wx.EVT_SET_FOCUS(ctrl, self.palette.OnSetFocus)	# can get focus under Carbon, which looks ugly
+                ctrl.Bind(wx.EVT_SET_FOCUS, self.palette.OnSetFocus)	# can get focus under Carbon, which looks ugly
                 ctrl.GetContainingSizer().InsertSpacer(0, 3)	# needs extra space under Cocoa
                 ctrl.GetContainingSizer().AddSpacer(3)
             else:
-                wx.EVT_SET_FOCUS(ctrl, self.palette.OnSetFocus)	# give focus away so cursor keys scroll the canvas
+                ctrl.Bind(wx.EVT_SET_FOCUS, self.palette.OnSetFocus)	# give focus away so cursor keys scroll the canvas
 
 
     def OnChoice(self, event):
@@ -273,7 +273,7 @@ class PaletteChoicebook(wx.Choicebook):
         self.AddPage(l, tabname)
     
     def add(self, name):
-        if __debug__: print "cbadd", name
+        if __debug__: print("cbadd", name)
         # Add to objects tab - assumes that this is first tab
         l=self.lists[0]
         lookup=self.frame.canvas.lookup
@@ -388,19 +388,19 @@ class Palette(wx.SplitterWindow):
         self.SetMinimumPaneSize(1)
         self.SplitHorizontally(panel, self.preview, -ClutterDef.PREVIEWSIZE)
         self.lastheight=self.GetSize().y
-        wx.EVT_SIZE(self, self.OnSize)
-        wx.EVT_KEY_DOWN(self, self.OnKeyDown)
-        wx.EVT_SET_FOCUS(self, self.OnSetFocus)
-        wx.EVT_KEY_DOWN(self.preview, self.OnKeyDown)
-        wx.EVT_SET_FOCUS(self.preview, self.OnSetFocus)
-        wx.EVT_SPLITTER_SASH_POS_CHANGING(self, self.GetId(), self.OnSashPositionChanging)
-        wx.EVT_PAINT(self.preview, self.OnPaint)
-        wx.EVT_TEXT(self.sb, self.sb.GetId(), self.OnSearch)
-        wx.EVT_MOUSEWHEEL(self, self.OnMouseWheel)	# stop these events propagating to main window under wx2.9
-        if wx.version()<'2.9.4.1':
+        self.Bind(wx.EVT_SIZE, self.OnSize)
+        self.Bind(wx.EVT_KEY_DOWN, self.OnKeyDown)
+        self.Bind(wx.EVT_SET_FOCUS, self.OnSetFocus)
+        self.preview.Bind(wx.EVT_KEY_DOWN, self.OnKeyDown)
+        self.preview.Bind(wx.EVT_SET_FOCUS, self.OnSetFocus)
+        self.Bind(wx.EVT_SPLITTER_SASH_POS_CHANGING, self.OnSashPositionChanging, id = self.GetId())
+        self.preview.Bind(wx.EVT_PAINT, self.OnPaint)
+        self.sb.Bind(wx.EVT_TEXT, self.OnSearch, id = self.sb.GetId())
+        self.Bind(wx.EVT_MOUSEWHEEL, self.OnMouseWheel)	# stop these events propagating to main window under wx2.9
+        if wx.VERSION < (2, 9, 4, 1):
             # cancel button doesn't send EVT_SEARCHCTRL_CANCEL_BTN under 2.9.4.0 - http://trac.wxwidgets.org/ticket/14799
             # event not needed under 2.9.4.1
-            wx.EVT_SEARCHCTRL_CANCEL_BTN(self.sb, self.sb.GetId(), self.OnCancelSearch)
+            self.sb.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, self.OnCancelSearch, id = self.sb.GetId())
 
     def glInit(self):
         self.sashsize=self.GetClientSize()[1]-(self.cb.GetClientSize()[1]+self.preview.GetClientSize()[1])
@@ -437,7 +437,7 @@ class Palette(wx.SplitterWindow):
         if not self.cb.lists: return	# wxMac 2.9 sends spurious event on start
         search=self.sb.GetValue().lower()
         if search and len(search)>2:
-            objects=dict((name,entry) for (name,entry) in self.frame.canvas.lookup.iteritems() if search in name.lower() and not entry.private and not entry.deprecated)
+            objects=dict((name,entry) for (name,entry) in self.frame.canvas.lookup.items() if search in name.lower() and not entry.private and not entry.deprecated)
         else:
             objects={}
         self.cb.lists[-1].populate(objects)
@@ -594,14 +594,14 @@ class Palette(wx.SplitterWindow):
                 self.preview.ClearBackground()
                 if scale:
                     if 'IMAGE_QUALITY_HIGH' in dir(wx):	# not in 2.6 or earlier
-                        self.previewbmp=wx.BitmapFromImage(self.previewimg.Scale(newsize[0], newsize[1], wx.IMAGE_QUALITY_HIGH))
+                        self.previewbmp=wx.Bitmap(self.previewimg.Scale(newsize[0], newsize[1], wx.IMAGE_QUALITY_HIGH))
                     else:
-                        self.previewbmp=wx.BitmapFromImage(self.previewimg.Scale(newsize[0], newsize[1]))
+                        self.previewbmp=wx.Bitmap(self.previewimg.Scale(newsize[0], newsize[1]))
                 else:
-                    self.previewbmp=wx.BitmapFromImage(self.previewimg)
+                    self.previewbmp=wx.Bitmap(self.previewimg)
             dc.DrawBitmap(self.previewbmp,
-                          (dc.GetSize().x-self.previewsize[0])/2,
-                          (dc.GetSize().y-self.previewsize[1])/2, True)
+                          (dc.GetSize().x-self.previewsize[0])//2,
+                          (dc.GetSize().y-self.previewsize[1])//2, True)
         else:
             self.preview.SetBackgroundColour(wx.NullColour)
             self.preview.ClearBackground()

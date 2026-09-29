@@ -9,7 +9,7 @@
 import gc
 from collections import defaultdict	# Requires Python 2.5
 from math import sin, cos, ceil, floor, radians
-from sys import exc_info, maxint
+from sys import exc_info, maxsize
 import time
 import numpy
 from numpy import ndarray, array, array_equal, choose, empty, logical_and, reciprocal, vstack, int32, float32, float64
@@ -35,7 +35,7 @@ def round2res(x):
 
 class BBox:
 
-    def __init__(self, minx=maxint, maxx=-maxint, minz=maxint, maxz=-maxint):
+    def __init__(self, minx=maxsize, maxx=-maxsize, minz=maxsize, maxz=-maxsize):
         self.minx=minx
         self.maxx=maxx
         self.minz=minz
@@ -194,17 +194,17 @@ class ElevationMeshBase:
     def tessellateapt(self, tess, polys, u, v):
 
         # assign UV coordinates to the polygon(s)
-        # if __debug__: clock=time.clock()	# Processor time
+        # if __debug__: clock=time.perf_counter()	# Processor time
         points = array([p for w in polys for p in w], float64)
         texturedpoints = empty((len(points), 6), float32)
         texturedpoints[:,0:3] = points
         texturedpoints[:,3] = u
         texturedpoints[:,4] = v
         texturedpoints[:,5] = ElevationMeshBase.BADHEIGHT
-        # if __debug__: print "%6.3f time in setup" % (time.clock()-clock)
+        # if __debug__: print "%6.3f time in setup" % (time.perf_counter()-clock)
 
         # Tessellate
-        # if __debug__: clock=time.clock()	# Processor time
+        # if __debug__: clock=time.perf_counter()	# Processor time
         i = 0
         for w in polys:
             gluTessBeginContour(tess)
@@ -212,7 +212,7 @@ class ElevationMeshBase:
                 gluTessVertex(tess, points[i], texturedpoints[i])
                 i += 1
             gluTessEndContour(tess)
-        # if __debug__: print "%6.3f time in contours" % (time.clock()-clock)
+        # if __debug__: print "%6.3f time in contours" % (time.perf_counter()-clock)
 
     @staticmethod
     def tesscombineapt(coords, vertex, weight):
@@ -323,10 +323,10 @@ class ElevationMesh(ElevationMeshBase):
         # tris is an array of points [x,y,z,u,v], where every 3 points makes a triangle
         assert tris.shape[1] == 5 and not tris.shape[0] % 3, tris.shape
 
-        if __debug__: clock=time.clock()	# Processor time
+        if __debug__: clock=time.perf_counter()	# Processor time
 
         # Find 2D barycentric vectors, centred on p1 (A) - http://www.blackpawn.com/texts/pointinpoly/
-        self.tris = empty(len(tris)/3, dtype=ElevationMesh.DTYPE)
+        self.tris = empty(len(tris)//3, dtype=ElevationMesh.DTYPE)
         self.tris['p1'] = tris[0::3,:3]	# drop uv
         self.tris['p2'] = tris[1::3,:3]
         self.tris['p3'] = tris[2::3,:3]
@@ -354,7 +354,7 @@ class ElevationMesh(ElevationMeshBase):
         xr[:,1] = numpy.minimum(ElevationMesh.DIVISIONS/2 + 1 + self.tris['maxx'] / self.divwidth,  ElevationMesh.DIVISIONS)
         zr[:,1] = numpy.minimum(ElevationMesh.DIVISIONS/2 + 1 - self.tris['minz'] / self.divheight, ElevationMesh.DIVISIONS)
         if __debug__:
-            print "%6.3f time to calculate mesh " % (time.clock()-clock)
+            print("%6.3f time to calculate mesh " % (time.perf_counter()-clock))
             for i in range(n):
                 assert xr[i,0] >= 0 and xr[i,1] <= ElevationMesh.DIVISIONS, "%d xr=%s %s" % (i, xr[i], self.tris[i])
                 assert zr[i,0] >= 0 and zr[i,1] <= ElevationMesh.DIVISIONS, "%d zr=%s %s" % (i, zr[i], self.tris[i])
@@ -373,11 +373,11 @@ class ElevationMesh(ElevationMeshBase):
         #     for i in range(ElevationMesh.DIVISIONS):
         #         print [len(self.buckets[i][j]) for j in range(ElevationMesh.DIVISIONS)]
 
-        if __debug__: print "%6.3f time in ElevationMesh" % (time.clock()-clock)
+        if __debug__: print("%6.3f time in ElevationMesh" % (time.perf_counter()-clock))
 
     def height(self, x, z, meshtris=None):
 
-        if __debug__: clock=time.clock()	# Processor time
+        if __debug__: clock=time.perf_counter()	# Processor time
         if self.lasttri:
             tri = self.lasttri
             v2 = (x-tri['p1'][0], z-tri['p1'][2])
@@ -386,14 +386,14 @@ class ElevationMesh(ElevationMeshBase):
             u = (tri['dot11'] * dot02 - tri['dot01'] * dot12) * tri['invDenom']
             v = (tri['dot00'] * dot12 - tri['dot01'] * dot02) * tri['invDenom']
             if u>=ElevationMesh.MINUV and v>=ElevationMesh.MINUV and u+v<=1:
-                #if __debug__: print "%6.3f time in height (lasttri)" % (time.clock()-clock)
+                #if __debug__: print "%6.3f time in height (lasttri)" % (time.perf_counter()-clock)
                 return tri['p1'][1] + u * (tri['p3'][1] - tri['p1'][1]) + v * (tri['p2'][1] - tri['p1'][1])	# P = A + u * (C - A) + v * (B - A)
 
         if meshtris is None:
             i = int(ElevationMesh.DIVISIONS/2 - z/self.divheight)
             j = int(ElevationMesh.DIVISIONS/2 + x/self.divwidth)
             if not (0<=i<=ElevationMesh.DIVISIONS and 0<=j<=ElevationMesh.DIVISIONS):
-                if __debug__: print "%6.3f time in height (outside)" % (time.clock()-clock)
+                if __debug__: print("%6.3f time in height (outside)" % (time.perf_counter()-clock))
                 return 0
             tris = self.tris[self.buckets[min(i,ElevationMesh.DIVISIONS-1)][min(j,ElevationMesh.DIVISIONS-1)]]	# might be on tile north/east border
         else:
@@ -417,7 +417,7 @@ class ElevationMesh(ElevationMeshBase):
             # Take the first hit
             (u,v) = result[hits][0]
             self.lasttri = tri = tris[hits][0]
-            #if __debug__: print "%6.3f time in height" % (time.clock()-clock)
+            #if __debug__: print "%6.3f time in height" % (time.perf_counter()-clock)
             return tri['p1'][1] + u * (tri['p3'][1] - tri['p1'][1]) + v * (tri['p2'][1] - tri['p1'][1])	# P = A + u * (C - A) + v * (B - A)
         else:
             return 0	# shouldn't happen
@@ -425,14 +425,14 @@ class ElevationMesh(ElevationMeshBase):
     # get the tris in the grid buckets under a bounding box
     def getbox(self, abox):
 
-        if __debug__: clock=time.clock()	# Processor time
+        if __debug__: clock=time.perf_counter()	# Processor time
         minx = max(ElevationMesh.DIVISIONS/2 + int(floor(abox.minx / self.divwidth)),  0)
         maxx = min(ElevationMesh.DIVISIONS/2 + int(floor(abox.maxx / self.divwidth))  + 1, ElevationMesh.DIVISIONS)
         minz = max(ElevationMesh.DIVISIONS/2 - int(ceil(abox.maxz / self.divheight)), 0)
         maxz = min(ElevationMesh.DIVISIONS/2 - int(ceil(abox.minz / self.divheight)) + 1, ElevationMesh.DIVISIONS)
 
         if minx>=ElevationMesh.DIVISIONS or maxx<=0 or minz>=ElevationMesh.DIVISIONS or maxz<=0:
-            if __debug__: print "%6.3f time in getbox (off mesh)" % (time.clock()-clock)
+            if __debug__: print("%6.3f time in getbox (off mesh)" % (time.perf_counter()-clock))
             return empty((0,),ElevationMesh.DTYPE)	# all off mesh
         elif minx+1==maxx and minz+1==maxz:	# common case: just one box
             indices = self.buckets[minz][minx]
@@ -443,14 +443,14 @@ class ElevationMesh(ElevationMeshBase):
                     indices.update(self.buckets[z][x])
             indices = list(indices)
         if not indices:
-            if __debug__: print "%6.3f time in getbox (no tris)" % (time.clock()-clock)
+            if __debug__: print("%6.3f time in getbox (no tris)" % (time.perf_counter()-clock))
             return empty((0,),ElevationMesh.DTYPE)	# shouldn't happen
 
         tris = self.tris[indices]
         # like BBox.intersects
         tris = tris[logical_and(logical_and(tris['minx'] <= abox.maxx, tris['maxx'] > abox.minx),
                                 logical_and(tris['minz'] <= abox.maxz, tris['maxz'] > abox.minz))]
-        #if __debug__: print "%6.3f time in getbox" % (time.clock()-clock)
+        #if __debug__: print "%6.3f time in getbox" % (time.perf_counter()-clock)
         return tris
 
 
@@ -530,7 +530,7 @@ class ElevationMesh(ElevationMeshBase):
             dot11 = v1[0]*v1[0] + v1[1]*v1[1]	# v1.v1
             denom = dot00 * dot11 - dot01 * dot01
             if not denom:	# tessellator can occasionally produce degenerate triangles - skip them
-                if __debug__: print 'degenerate:', tris[i:i+3]
+                if __debug__: print('degenerate:', tris[i:i+3])
                 tris.pop(i); tris.pop(i); tris.pop(i)
                 continue
             invDenom = 1/denom

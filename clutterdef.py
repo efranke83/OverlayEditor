@@ -5,7 +5,7 @@ from numpy import array, array_equal, concatenate, copy, diag, dot, identity, lo
 from operator import itemgetter, attrgetter
 from os import listdir
 from os.path import basename, dirname, exists, join, normpath, sep
-from sys import maxint, exc_info
+from sys import maxsize, exc_info
 
 from OpenGL.GL import *
 from OpenGL.arrays import vbo
@@ -141,7 +141,7 @@ class ClutterDef:
         if self.layer<0 or self.layer>=ClutterDef.LAYERCOUNT: raise IOError
 
     def layername(self):
-        return "%s %+d" % (ClutterDef.LAYERNAMES[self.layer/11],
+        return "%s %+d" % (ClutterDef.LAYERNAMES[self.layer//11],
                            (self.layer%11)-5)
 
     def allocate(self, vertexcache):
@@ -159,7 +159,9 @@ class ClutterDef:
     # Normalise path, replacing : / and \ with os-specific separator, eliminating .. etc
     def cleanpath(self, path):
         # relies on normpath on win replacing '/' with '\\'
-        return normpath(join(self.texpath, path.decode('latin1').replace(':', sep).replace('\\', sep)))
+        if isinstance(path, bytes):
+            path = path.decode('latin1')
+        return normpath(join(self.texpath, path.replace(':', sep).replace('\\', sep)))
 
 
 class ObjectDef(ClutterDef):
@@ -191,8 +193,8 @@ class ObjectDef(ClutterDef):
         last=current=culled
         texture=None
         texture_draped=None
-        if __debug__: clock=time.clock()	# Processor time
-        h=open(self.filename, 'rU')
+        if __debug__: clock=time.perf_counter()	# Processor time
+        h=open(self.filename, 'r')
         if filename[0]=='*': self.filename=None
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
@@ -218,12 +220,12 @@ class ObjectDef(ClutterDef):
                 if id=='99':
                     break
                 elif id=='1':
-                    h.next()
+                    next(h)
                 elif id=='2':
-                    h.next()
-                    h.next()
+                    next(h)
+                    next(h)
                 elif id in ['6','7']:	# smoke
-                    for i in range(4): h.next()
+                    for i in range(4): next(h)
                 elif id=='3':
                     # sst, clockwise, start with left top?
                     uv=[float(c[1]), float(c[2]), float(c[3]), float(c[4])]
@@ -354,7 +356,7 @@ class ObjectDef(ClutterDef):
                     vt.append([x,y,z, float(c[7]),float(c[8])])
                 elif id=='IDX10':
                     #idx.extend([int(c[i]) for i in range(1,11)])
-                    idx.extend(map(int,c[1:11])) # slightly faster under 2.3
+                    idx.extend(list(map(int,c[1:11]))) # slightly faster under 2.3
                 elif id=='IDX':
                     idx.append(int(c[1]))
                 elif id=='TEXTURE':
@@ -450,7 +452,7 @@ class ObjectDef(ClutterDef):
                         current.extend(itemgetter(*idx[start:start+new])(vt))	#current.extend([vt[idx[i]] for i in range(start, start+new)])
         h.close()
         if __debug__:
-            if self.filename: print "%6.3f" % (time.clock()-clock), basename(self.filename)
+            if self.filename: print("%6.3f" % (time.perf_counter()-clock), basename(self.filename))
 
         if not (len(culled)+len(nocull)+len(draped)):
             # show empty objects as placeholders otherwise can't edit
@@ -466,17 +468,17 @@ class ObjectDef(ClutterDef):
             if texture_draped:	# can be None
                 try:
                     self.texture_draped=vertexcache.texcache.get(texture_draped)
-                except EnvironmentError, e:
-                    self.texerr=(texture_draped, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture_draped, str(e.strerror or e))
                 except:
-                    self.texerr=(texture_draped, unicode(exc_info()[1]))
+                    self.texerr=(texture_draped, str(exc_info()[1]))
             if texture:	# can be None
                 try:
                     self.texture=vertexcache.texcache.get(texture)
-                except EnvironmentError, e:
-                    self.texerr=(texture, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture, str(e.strerror or e))
                 except:
-                    self.texerr=(texture, unicode(exc_info()[1]))
+                    self.texerr=(texture, str(exc_info()[1]))
                 if draped and not texture_draped:
                     self.texture_draped=self.texture
             self.draped=draped
@@ -720,7 +722,7 @@ class ObjectDef(ClutterDef):
                     glPopMatrix()
 
         data=glReadPixels(xoff,0, ClutterDef.PREVIEWSIZE,ClutterDef.PREVIEWSIZE, GL_RGB, GL_UNSIGNED_BYTE)
-        img=wx.EmptyImage(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
+        img=wx.Image(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
         img.SetData(data)
         
         glLoadMatrixd(canvas.glstate.proj)	# Restore state for unproject
@@ -754,7 +756,7 @@ class ObjectFallback(ObjectDef):
                           0.5,1.0,-0.5, 1.0,1.0,
                           0.0,0.0,0.0, 1.0,0.5,
                           0.5,1.0,0.5, 1.0,0.0],float32)
-        self.culled = len(self.vdata)/5
+        self.culled = len(self.vdata)//5
         self.nocull=0
         self.poly=0
         self.bbox=BBox(-0.5,0.5,-0.5,0.5)
@@ -794,7 +796,7 @@ class AutoGenPointDef(ObjectDef):
         hscale=vscale=width=hanchor=vanchor=crop=texture_draped=None
         objects=[]
         placements=[]
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         if not h.readline().split('#')[0].strip() in ['1000']:
@@ -835,10 +837,10 @@ class AutoGenPointDef(ObjectDef):
             if texture_draped:	# texture can be none?
                 try:
                     self.texture_draped=vertexcache.texcache.get(texture_draped)
-                except EnvironmentError, e:
-                    self.texerr=(texture_draped, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture_draped, str(e.strerror or e))
                 except:
-                    self.texerr=(texture_draped, unicode(exc_info()[1]))
+                    self.texerr=(texture_draped, str(exc_info()[1]))
             assert len(crop)==4, crop
             # rescale
             vt=[[(crop[i][0]-hanchor)*scale, 0, (vanchor-crop[i][1])*scale,
@@ -924,7 +926,7 @@ class PolygonDef(ClutterDef):
         glVertex3f(-hscale, -1, 0)
         glEnd()
         data=glReadPixels(0,0, ClutterDef.PREVIEWSIZE,ClutterDef.PREVIEWSIZE, GL_RGB, GL_UNSIGNED_BYTE)
-        img=wx.EmptyImage(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
+        img=wx.Image(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
         img.SetData(data)
         
         glLoadMatrixd(canvas.glstate.proj)	# Restore state for unproject
@@ -941,7 +943,7 @@ class AutoGenBlockDef(PolygonDef):
         self.canpreview = True
 
         # Minimal implementation - just get the base texture for preview
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         if not h.readline().split('#')[0].strip() in ['1000']:
@@ -958,10 +960,10 @@ class AutoGenBlockDef(PolygonDef):
                 texture = self.cleanpath(c[1])
                 try:
                     self.texture=vertexcache.texcache.get(texture)
-                except EnvironmentError, e:
-                    self.texerr=(texture, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture, str(e.strerror or e))
                 except:
-                    self.texerr=(texture, unicode(exc_info()[1]))
+                    self.texerr=(texture, str(exc_info()[1]))
                 break
         h.close()
 
@@ -977,7 +979,7 @@ class AutoGenStringDef(PolygonDef):
         self.canpreview = True
 
         # Minimal implementation - just get the base texture for preview
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         if not h.readline().split('#')[0].strip() in ['1000']:
@@ -994,10 +996,10 @@ class AutoGenStringDef(PolygonDef):
                 texture = self.cleanpath(c[1])
                 try:
                     self.texture=vertexcache.texcache.get(texture)
-                except EnvironmentError, e:
-                    self.texerr=(texture, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture, str(e.strerror or e))
                 except:
-                    self.texerr=(texture, unicode(exc_info()[1]))
+                    self.texerr=(texture, str(exc_info()[1]))
                 break
         h.close()
 
@@ -1019,7 +1021,7 @@ class DrapedDef(PolygonDef):
         alpha=True
         texture=None
     
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         if not h.readline().split('#')[0].strip() in ['850']:
@@ -1046,10 +1048,10 @@ class DrapedDef(PolygonDef):
         if not (self.hscale and self.vscale): raise IOError	# Required even for orthos
         try:
             self.texture=vertexcache.texcache.get(texture, not self.ortho, alpha)
-        except EnvironmentError, e:
-            self.texerr=(texture, unicode(e.strerror or e.message))
+        except EnvironmentError as e:
+            self.texerr=(texture, str(e.strerror or e))
         except:
-            self.texerr=(texture, unicode(exc_info()[1]))
+            self.texerr=(texture, str(exc_info()[1]))
 
 
 class DrapedFallback(DrapedDef):
@@ -1148,7 +1150,7 @@ class FacadeDef(PolygonDef):
         placements=[]
         segments=[]
         vt=[]
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         version=h.readline().split('#')[0].strip()
@@ -1170,10 +1172,10 @@ class FacadeDef(PolygonDef):
                         self.texture_roof=vertexcache.texcache.get(texture)
                     else:
                         self.texture=vertexcache.texcache.get(texture)
-                except EnvironmentError, e:
-                    self.texerr=(texture, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture, str(e.strerror or e))
                 except:
-                    self.texerr=(texture, unicode(exc_info()[1]))
+                    self.texerr=(texture, str(exc_info()[1]))
             elif id=='RING':
                 self.ring=int(c[1])
             elif id in ['TWO_SIDED', 'DOUBLED']:
@@ -1274,7 +1276,7 @@ class FacadeDef(PolygonDef):
                 currentsegment.width=max(currentsegment.width,-z)
                 vt.append([x,y,z, float(c[7]),float(c[8])])
             elif id=='IDX' and currentsegment:
-                currentsegment.mesh.extend(itemgetter(*map(int,c[1:]))(vt))
+                currentsegment.mesh.extend(itemgetter(*list(map(int,c[1:])))(vt))
             elif id in ['ATTACH_DRAPED', 'ATTACH_GRADED'] and currentsegment:
                 (childname, definition)=objects[int(c[1])]
                 if not isinstance(definition, ObjectFallback):	# skip fallbacks
@@ -1286,7 +1288,7 @@ class FacadeDef(PolygonDef):
                 currentfloor.walls.append(currentwall)
 
             elif id=='SPELLING':	# LOD_near? LOD_far? ??? ??? name
-                currentwall.spellings.append(FacadeDef.Spelling(segments, map(int,c[1:])))
+                currentwall.spellings.append(FacadeDef.Spelling(segments, list(map(int,c[1:]))))
 
         if self.version>=1000:
             if not self.floors: raise IOError
@@ -1386,7 +1388,7 @@ class FacadeDef(PolygonDef):
                         glPopMatrix()
             hoffset-=segment.width
         data=glReadPixels(xoff,0, ClutterDef.PREVIEWSIZE,ClutterDef.PREVIEWSIZE, GL_RGB, GL_UNSIGNED_BYTE)
-        img=wx.EmptyImage(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
+        img=wx.Image(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
         img.SetData(data)
 
         glLoadMatrixd(canvas.glstate.proj)	# Restore state for unproject
@@ -1428,7 +1430,7 @@ class ForestDef(PolygonDef):
         scalex=scaley=1
         best=0
         
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         if not h.readline().split('#')[0].strip() in ['800']:
@@ -1443,10 +1445,10 @@ class ForestDef(PolygonDef):
                 texture=self.cleanpath(c[1])
                 try:
                     self.texture=vertexcache.texcache.get(texture)
-                except EnvironmentError, e:
-                    self.texerr=(texture, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture, str(e.strerror or e))
                 except:
-                    self.texerr=(texture, unicode(exc_info()[1]))
+                    self.texerr=(texture, str(exc_info()[1]))
             elif id=='SCALE_X':
                 scalex=float(c[1])
             elif id=='SCALE_Y':
@@ -1503,7 +1505,7 @@ class LineDef(PolygonDef):
         texno = 0
         offsets = []
         
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         if not h.readline().split('#')[0].strip() in ['850']:
@@ -1518,10 +1520,10 @@ class LineDef(PolygonDef):
                 texture=self.cleanpath(c[1])
                 try:
                     texno=vertexcache.texcache.get(texture)
-                except EnvironmentError, e:
-                    self.texerr=(texture, unicode(e.strerror or e.message))
+                except EnvironmentError as e:
+                    self.texerr=(texture, str(e.strerror or e))
                 except:
-                    self.texerr=(texture, unicode(exc_info()[1]))
+                    self.texerr=(texture, str(exc_info()[1]))
             elif id=='SCALE':
                 hscale = float(c[1])
                 self.length = float(c[2])
@@ -1568,7 +1570,7 @@ class LineDef(PolygonDef):
             glVertex3f(segment.x_right*scale, -self.length*scale*0.5, segment.y2)
             glEnd()
         data=glReadPixels(0,0, ClutterDef.PREVIEWSIZE,ClutterDef.PREVIEWSIZE, GL_RGB, GL_UNSIGNED_BYTE)
-        img=wx.EmptyImage(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
+        img=wx.Image(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
         img.SetData(data)
 
         glLoadMatrixd(canvas.glstate.proj)	# Restore state for unproject
@@ -1608,7 +1610,7 @@ class StringDef(PolygonDef):
 
         offset = 0
         children = []
-        h=open(self.filename, 'rU')
+        h=open(self.filename, 'r')
         if not h.readline().strip()[0] in ['I','A']:
             raise IOError
         if not h.readline().split('#')[0].strip() in ['850']:
@@ -1712,7 +1714,7 @@ class StringDef(PolygonDef):
             if self.alternate: break	# just do the first one
 
         data=glReadPixels(0,0, ClutterDef.PREVIEWSIZE,ClutterDef.PREVIEWSIZE, GL_RGB, GL_UNSIGNED_BYTE)
-        img=wx.EmptyImage(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
+        img=wx.Image(ClutterDef.PREVIEWSIZE, ClutterDef.PREVIEWSIZE, False)
         img.SetData(data)
 
         glLoadMatrixd(canvas.glstate.proj)	# Restore state for unproject
@@ -1759,7 +1761,7 @@ class NetworkDef(StringDef,LineDef):
         center = self.width/2
         scale = 1
         lines=[]		# [(shader#, tex_filename, t_ratio, lateral, vertical, s, lateral, vertical, s)]
-        h=open(netdef.filename, 'rU')
+        h=open(netdef.filename, 'r')
         h.seek(netdef.offset)
         for line in h:
             c=line.split()
@@ -1803,12 +1805,12 @@ class NetworkDef(StringDef,LineDef):
             texture = 0
             try:
                 texture = vertexcache.texcache.get(texname)
-            except EnvironmentError, e:
+            except EnvironmentError as e:
                 if __debug__: print_exc()
-                self.texerr=(texname, unicode(e.strerror or e.message))
+                self.texerr=(texname, str(e.strerror or e))
             except:
                 if __debug__: print_exc()
-                self.texerr=(texname, unicode(exc_info()[1]))
+                self.texerr=(texname, str(exc_info()[1]))
             self.segments.append(LineDef.Segment(texture, t2, lat1, vert1, s1, lat2, vert2, s2))
 
     def allocate(self, vertexcache):

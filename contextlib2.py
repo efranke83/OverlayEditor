@@ -1,6 +1,6 @@
 """contextlib2 - backports and enhancements to the contextlib module"""
 
-from __future__ import with_statement
+
 
 import sys
 from collections import deque
@@ -68,7 +68,7 @@ class _GeneratorContextManager(ContextDecorator):
             try:
                 self.gen.throw(type, value, traceback)
                 raise RuntimeError("generator didn't stop after throw()")
-            except StopIteration, exc:
+            except StopIteration as exc:
                 # Suppress the exception *unless* it's the same exception that
                 # was passed to throw().  This prevents a StopIteration
                 # raised inside the "with" statement from being suppressed

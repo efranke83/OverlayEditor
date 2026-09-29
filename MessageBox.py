@@ -129,12 +129,12 @@ def myMessageBox(message, caption, style=wx.OK, parent=None):
     dlg.SetClientSize(panel0.GetMinSize())
     if True: # wx.VERSION>=(2,8,11):	# crashes on wxMac 2.8 (and earlier?) when display asleep, but hopefully that won't happen with this app
         dlg.CenterOnParent()	# see http://trac.wxwidgets.org/ticket/11557
-    wx.EVT_BUTTON(dlg, wx.ID_OK, OnButton)
-    wx.EVT_BUTTON(dlg, wx.ID_YES, OnButton)
-    wx.EVT_BUTTON(dlg, wx.ID_SAVE, OnButton)    
-    wx.EVT_BUTTON(dlg, wx.ID_REPLACE, OnButton)
-    wx.EVT_BUTTON(dlg, wx.ID_NO, OnButton)
-    wx.EVT_BUTTON(dlg, wx.ID_CANCEL, OnButton)
+    dlg.Bind(wx.EVT_BUTTON, OnButton, id = wx.ID_OK)
+    dlg.Bind(wx.EVT_BUTTON, OnButton, id = wx.ID_YES)
+    dlg.Bind(wx.EVT_BUTTON, OnButton, id = wx.ID_SAVE)
+    dlg.Bind(wx.EVT_BUTTON, OnButton, id = wx.ID_REPLACE)
+    dlg.Bind(wx.EVT_BUTTON, OnButton, id = wx.ID_NO)
+    dlg.Bind(wx.EVT_BUTTON, OnButton, id = wx.ID_CANCEL)
     retval=dlg.ShowModal()
     dlg.Destroy()
 

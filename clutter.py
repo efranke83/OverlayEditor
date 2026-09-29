@@ -28,7 +28,7 @@ from math import atan2, ceil, cos, degrees, floor, hypot, modf, pi, radians, sin
 import numpy
 from numpy import array, array_equal, concatenate, dot, empty, nonzero, float32, float64
 from os.path import join
-from sys import maxint
+from sys import maxsize
 if __debug__:
     import time
     from traceback import print_exc
@@ -55,7 +55,7 @@ piby2=pi/2
 class Clutter:
 
     def __init__(self, name, lat=None, lon=None):
-        self.name=name.decode()	# virtual name ASCII only - may raise UnicodeError
+        self.name=name.decode() if isinstance(name, bytes) else name	# virtual name ASCII only - may raise UnicodeError
         self.definition=None
         self.lat=lat		# For centreing etc
         self.lon=lon
@@ -84,7 +84,7 @@ class Clutter:
             abslon=abs(lon)
             mmlon=(abslon-int(abslon)) * 60.0
             sslon=(mmlon-int(mmlon)) * 60.0
-            return u'Lat: %s%02d\u00B0%02d\u2032%07.4f\u2033  Lon: %s%03d\u00B0%02d\u2032%07.4f\u2033' % (sgnlat, abslat, mmlat, sslat, sgnlon, abslon, mmlon, sslon)
+            return 'Lat: %s%02d\u00B0%02d\u2032%07.4f\u2033  Lon: %s%03d\u00B0%02d\u2032%07.4f\u2033' % (sgnlat, abslat, mmlat, sslat, sgnlon, abslon, mmlon, sslon)
         else:
             return "Lat: %.7f  Lon: %.7f" % (lat, lon)
 
@@ -92,7 +92,7 @@ class Clutter:
     def distancedisp(imp, dist):
         if imp:
             (i,f) = modf(dist * (1/0.3048))
-            return u'%d\u2032%d\u2033' % (f, round(i*12,0))
+            return '%d\u2032%d\u2033' % (f, round(i*12,0))
         else:
             return '%.2fm' % dist
 
@@ -169,9 +169,9 @@ class Object(Clutter):
 
     def locationstr(self, dms, imp, node=None):
         if self.y:
-            return u'%s  Hdg: %.1f\u00B0  Elv: %s' % (self.latlondisp(dms, self.lat, self.lon), self.hdg, self.distancedisp(imp, self.y))
+            return '%s  Hdg: %.1f\u00B0  Elv: %s' % (self.latlondisp(dms, self.lat, self.lon), self.hdg, self.distancedisp(imp, self.y))
         else:
-            return u'%s  Hdg: %.1f\u00B0' % (self.latlondisp(dms, self.lat, self.lon), self.hdg)
+            return '%s  Hdg: %.1f\u00B0' % (self.latlondisp(dms, self.lat, self.lon), self.hdg)
 
     def inside(self, bbox):
         return bbox.inside(self.lon, self.lat)
@@ -185,12 +185,12 @@ class Object(Clutter):
             return False
         elif glstate.occlusion_query:
             glBeginQuery(glstate.occlusion_query, glstate.queries[len(lookup)])
-            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)/6)
+            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)//6)
             # no need to draw point at origin in case no fragments generated, since pick_instanced handles this for Objects
             glEndQuery(glstate.occlusion_query)
         else:
             glLoadName(len(lookup))
-            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)/6)
+            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)//6)
         lookup.append(self)
         return True
 
@@ -199,9 +199,9 @@ class Object(Clutter):
 
     def bucket_dynamic(self, base, buckets):
         self.base = base
-        buckets.add(self.definition.layer, self.definition.texture_draped, base, len(self.dynamic_data)/6)
+        buckets.add(self.definition.layer, self.definition.texture_draped, base, len(self.dynamic_data)//6)
         if __debug__: # draw outline for debug
-            for i in range(base, base+len(self.dynamic_data)/6, 3):
+            for i in range(base, base+len(self.dynamic_data)//6, 3):
                 buckets.add(ClutterDef.OUTLINELAYER, None, i, 3)
         return self.dynamic_data
 
@@ -465,14 +465,14 @@ class Polygon(Clutter):
         n = len(self.nodes[i])
         if j==0 and not self.closed:
             nxt = self.nodes[i][j+1].loc
-            return u'\u2022%s' % self.distancedisp(imp, hypot(pt[0]-nxt[0], pt[2]-nxt[2]))
+            return '\u2022%s' % self.distancedisp(imp, hypot(pt[0]-nxt[0], pt[2]-nxt[2]))
         elif j==n-1 and not self.closed:
             prv = self.nodes[i][j-1].loc
-            return u'\u2022%s' % self.distancedisp(imp, hypot(pt[0]-prv[0], pt[2]-prv[2]))
+            return '\u2022%s' % self.distancedisp(imp, hypot(pt[0]-prv[0], pt[2]-prv[2]))
         else:
             prv = self.nodes[i][(j-1)%n].loc
             nxt = self.nodes[i][(j+1)%n].loc
-            return u'%s\u2022%s' % (self.distancedisp(imp, hypot(pt[0]-prv[0], pt[2]-prv[2])), self.distancedisp(imp, hypot(pt[0]-nxt[0], pt[2]-nxt[2])))
+            return '%s\u2022%s' % (self.distancedisp(imp, hypot(pt[0]-prv[0], pt[2]-prv[2])), self.distancedisp(imp, hypot(pt[0]-nxt[0], pt[2]-nxt[2])))
 
     def locationstr(self, dms, imp, node=None, extranodeinfo=None):
         if node:
@@ -484,7 +484,7 @@ class Polygon(Clutter):
             else:
                 return '%s  %sNode %d%s   %s' % (self.latlondisp(dms, self.nodes[i][j].lat, self.nodes[i][j].lon), hole, j, extra, self.distancestr(imp, node))
         else:
-            return u'%s  Param\u2195 %-3d  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
+            return '%s  Param\u2195 %-3d  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
 
     def inside(self, bbox):
         for w in self.nodes:
@@ -975,12 +975,12 @@ class Outline(Polygon):
                 gluTessEndContour(Outline.tess)
             gluTessEndPolygon(Outline.tess)
             if not tris:
-                if __debug__: print "Outline layout failed"
+                if __debug__: print("Outline layout failed")
                 self.nonsimple=True
         except:
             # Combine required -> not simple
             if __debug__:
-                print "Outline layout failed:"
+                print("Outline layout failed:")
                 print_exc()
             self.nonsimple=True
 
@@ -1046,7 +1046,7 @@ class AutoGenBlock(Outline):
             return Outline.locationstr(self, dms, imp, node)
         else:
             (height, code) = self.decodeparam()
-            return u'%s  Height\u2195 %dm  Spelling\u21e7\u2195 %d' % (self.latlondisp(dms, self.lat, self.lon), height * 4, code)
+            return '%s  Height\u2195 %dm  Spelling\u21e7\u2195 %d' % (self.latlondisp(dms, self.lat, self.lon), height * 4, code)
 
     def move(self, dlat, dlon, dhdg, dparam, loc, tile):
         (height, code) = self.decodeparam()
@@ -1114,9 +1114,9 @@ class AutoGenString(Polygon):
         else:
             (height, code) = self.decodeparam()
             if len(self.nodes)==1 and code==1:		# Omit #sides if only one winding
-                return u'%s  Height\u2195 %dm  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), height * 4, len(self.nodes[0]))
+                return '%s  Height\u2195 %dm  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), height * 4, len(self.nodes[0]))
             else:
-                return u'%s  Height\u2195 %dm  Sides\u21e7\u2195 %d  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), height * 4, code, len(self.nodes[0]))
+                return '%s  Height\u2195 %dm  Sides\u21e7\u2195 %d  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), height * 4, code, len(self.nodes[0]))
 
     def move(self, dlat, dlon, dhdg, dparam, loc, tile):
         (height, code) = self.decodeparam()
@@ -1191,7 +1191,7 @@ class Draped(Polygon):
         elif self.param==65535:
             return '%s  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), len(self.nodes[0]))
         else:
-            return u'%s  Tex hdg\u2195 %d\u00B0  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
+            return '%s  Tex hdg\u2195 %d\u00B0  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
 
     def pick_dynamic(self, glstate, lookup):
         assert self.islaidout() and self.base is not None, self
@@ -1199,14 +1199,14 @@ class Draped(Polygon):
             return Polygon.pick_dynamic(self, glstate, lookup)
         elif glstate.occlusion_query:
             glBeginQuery(glstate.occlusion_query, glstate.queries[len(lookup)])
-            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)/6)
+            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)//6)
             glBegin(GL_POINTS)
             glVertex3f(*self.points[0][0])	# draw a point so selectable even if no fragments generated
             glEnd()
             glEndQuery(glstate.occlusion_query)
         else:
             glLoadName(len(lookup))
-            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)/6)
+            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)//6)
         lookup.append(self)
         return True
         
@@ -1215,10 +1215,10 @@ class Draped(Polygon):
             return Polygon.bucket_dynamic(self, base, buckets)
         else:
             if __debug__: # draw outline for debug
-                for i in range(base, base+len(self.dynamic_data)/6, 3):
+                for i in range(base, base+len(self.dynamic_data)//6, 3):
                     buckets.add(ClutterDef.OUTLINELAYER, None, i, 3)
             self.base = base
-            buckets.add(self.definition.layer, self.definition.texture, base, len(self.dynamic_data)/6)
+            buckets.add(self.definition.layer, self.definition.texture, base, len(self.dynamic_data)//6)
             return self.dynamic_data
 
     def move(self, dlat, dlon, dhdg, dparam, loc, tile):
@@ -1294,12 +1294,12 @@ class Draped(Polygon):
                 elev.tessellatenodes(tess, self.nodes)
                 gluTessEndPolygon(tess)
             if __debug__:
-                if not tris: print "Draped layout failed for %s - no tris" % self
+                if not tris: print("Draped layout failed for %s - no tris" % self)
         except:
             # Combine required -> not simple
             tris=[]
             if __debug__:
-                print "Draped layout failed for %s:" % self
+                print("Draped layout failed for %s:" % self)
                 print_exc()
 
         if tris and not elev.flat:
@@ -1454,7 +1454,7 @@ class Facade(Polygon):
                     self.isbezier = True
                 floors=self.definition.floors
                 if self.param:
-                    bestdelta=maxint
+                    bestdelta=maxsize
                     for i in range(len(floors)):
                         thisdelta=abs(floors[i].height-self.param)
                         if thisdelta<bestdelta:
@@ -1503,19 +1503,19 @@ class Facade(Polygon):
                 (i,j)=node
                 if len(floor.walls)>1 and (self.closed or j<len(self.nodes[i])-1):
                     wallno = self.nodes[i][j].param
-                    return Polygon.locationstr(self, dms, imp, node, u'  Wall\u2195 ' + (0<=wallno<len(floor.walls) and floor.walls[wallno].name or 'undefined'))
+                    return Polygon.locationstr(self, dms, imp, node, '  Wall\u2195 ' + (0<=wallno<len(floor.walls) and floor.walls[wallno].name or 'undefined'))
                 else:	# Can't change wall type if only one wall, or if final node
                     return Polygon.locationstr(self, dms, imp, node)
             elif len(self.definition.floors)>1:
-                return u'%s  Height\u2195 %s  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), floor.name, len(self.nodes[0]))
+                return '%s  Height\u2195 %s  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), floor.name, len(self.nodes[0]))
             else:	# Can't change height if only one floor
-                return u'%s  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), len(self.nodes[0]))
+                return '%s  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), len(self.nodes[0]))
 
         else:	# old-style
             if node:
                 return Polygon.locationstr(self, dms, imp, node)
             else:
-                return u'%s  Height\u2195 %-3dm  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
+                return '%s  Height\u2195 %-3dm  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
 
     def pick_dynamic(self, glstate, lookup):
         assert self.islaidout() and self.base is not None, self
@@ -1526,14 +1526,14 @@ class Facade(Polygon):
             return Polygon.pick_dynamic(self, glstate, lookup)
         elif glstate.occlusion_query:
             glBeginQuery(glstate.occlusion_query, glstate.queries[len(lookup)])
-            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)/6)
+            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)//6)
             glBegin(GL_POINTS)
             glVertex3f(*self.points[0][0])	# draw a point so selectable even if no fragments generated
             glEnd()
             glEndQuery(glstate.occlusion_query)
         else:
             glLoadName(len(lookup))
-            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)/6)
+            glDrawArrays(GL_TRIANGLES, self.base, len(self.dynamic_data)//6)
         lookup.append(self)
         return True
         
@@ -1851,10 +1851,10 @@ class Facade(Polygon):
                     tris.append([x+hoffset2*sinhdg, y+hoffset2*vscale+voffset1, z-hoffset2*coshdg, u2,v1,0])
 
         if not tris:
-            if __debug__: print "Facade layout failed for %s - no tris" % self
+            if __debug__: print("Facade layout failed for %s - no tris" % self)
             self.nonsimple=True
             self.dynamic_data=concatenate([array(p+COL_NONSIMPLE,float32) for w in self.points for p in w])
-            self.datalen=len(self.dynamic_data)/6
+            self.datalen=len(self.dynamic_data)//6
         elif self.definition.roof and self.closed:
             # Tessellate to generate tri vertices with UV data, and check polygon is simple
             try:
@@ -1882,11 +1882,11 @@ class Facade(Polygon):
                 gluTessEndContour(Facade.tess)
                 gluTessEndPolygon(Facade.tess)
                 if __debug__:
-                    if not rooftris: print "Facade roof layout failed for %s - no tris" % self
+                    if not rooftris: print("Facade roof layout failed for %s - no tris" % self)
             except:
                 # Combine required -> not simple
                 if __debug__:
-                    print "Facade roof layout failed:"
+                    print("Facade roof layout failed:")
                     print_exc()
                     rooftris=[]
 
@@ -2001,10 +2001,10 @@ class Facade(Polygon):
                     placement.layout(tile, childx, childy, childz)
                     self.placements.append(placement)
 
-            	hoffset-=segment.width*hscale
+                hoffset-=segment.width*hscale
 
         self.dynamic_data=array(tris, float32).flatten()
-        self.datalen=len(self.dynamic_data)/6
+        self.datalen=len(self.dynamic_data)//6
 
         if floor.roofs:
             # Tessellate to generate tri vertices with UV data, and check polygon is simple
@@ -2037,7 +2037,7 @@ class Facade(Polygon):
                     gluTessEndContour(Facade.tess)
                     gluTessEndPolygon(Facade.tess)
                     if __debug__:
-                        if not rooftris: print "Facade draped layout failed - no tris"
+                        if not rooftris: print("Facade draped layout failed - no tris")
                     if not elev.flat:
                         rooftris = elev.drapetris(rooftris, self.bbox)
                 else:
@@ -2052,11 +2052,11 @@ class Facade(Polygon):
                 gluTessEndContour(Facade.tess)
                 gluTessEndPolygon(Facade.tess)
                 if __debug__:
-                    if not tris: print "Facade roof layout failed - no tris"
+                    if not tris: print("Facade roof layout failed - no tris")
             except:
                 # Combine required -> not simple
                 if __debug__:
-                    print "Facade roof layout failed:"
+                    print("Facade roof layout failed:")
                     print_exc()
                     tris=[]
 
@@ -2069,7 +2069,7 @@ class Facade(Polygon):
                     for tri in tris:
                         rooftris.append([tri[0],roof.height+tri[1]]+tri[2:6])
                 roofdata=array(rooftris, float32).flatten()
-                self.rooflen=len(roofdata)/6-self.drapedlen
+                self.rooflen=len(roofdata)//6-self.drapedlen
                 self.dynamic_data=concatenate((self.dynamic_data, roofdata))
 
                 # add children
@@ -2158,7 +2158,7 @@ class Forest(Outline):
         if node:
             return Outline.locationstr(self, dms, imp, node)
         else:
-            return u'%s  Density\u2195 %-4.1f%%  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param/2.55, len(self.nodes[0]))
+            return '%s  Density\u2195 %-4.1f%%  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param/2.55, len(self.nodes[0]))
 
     def move(self, dlat, dlon, dhdg, dparam, loc, tile):
         Outline.move(self, dlat, dlon, dhdg, dparam, loc, tile)
@@ -2220,7 +2220,7 @@ class Line(Polygon):
             return Polygon.locationstr(self, dms, imp, node)
         else:
             oc=self.closed and 'Closed' or 'Open'
-            return u'%s  %s\u2195  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), oc, len(self.nodes[0]))
+            return '%s  %s\u2195  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), oc, len(self.nodes[0]))
 
     def layout(self, tile, selectednode=None, recalc=True):
         self.closed=(self.param and True)
@@ -2311,7 +2311,7 @@ class Line(Polygon):
             t1 = t2 % 1		# prevent UV coords growing without bound
 
         self.drawdata=[]	# [(layer,texture,count)]
-        for layer, lsegtris in segtris.iteritems():
+        for layer, lsegtris in segtris.items():
             for i in range(nsegs):
                 if i and self.definition.segments[i].texture == self.drawdata[-1][1]:
                     # merge consecutive tris that use the same texture for drawing speed
@@ -2319,10 +2319,10 @@ class Line(Polygon):
                 else:
                     self.drawdata.append((layer, self.definition.segments[i].texture, len(lsegtris[i])))
 
-        self.dynamic_data = concatenate([array(v, float32).flatten() for i in segtris.values() for v in i])	# relies on correspondence of iteritems() and values() - http://docs.python.org/2/library/stdtypes.html#dict.items
+        self.dynamic_data = concatenate([array(v, float32).flatten() for i in list(segtris.values()) for v in i])	# relies on correspondence of iteritems() and values() - http://docs.python.org/2/library/stdtypes.html#dict.items
         if self.definition.color:	# Network line - prepend outline
             outlinedata = concatenate([array(p+self.definition.color,float32) for w in self.points for p in w])
-            self.outlinelen = len(outlinedata)/6
+            self.outlinelen = len(outlinedata)//6
             self.dynamic_data = concatenate((outlinedata, self.dynamic_data))
         self.vertexcache.allocate_dynamic(self, True)
         return selectednode
@@ -2331,14 +2331,14 @@ class Line(Polygon):
         assert self.islaidout() and self.base is not None, self
         if glstate.occlusion_query:
             glBeginQuery(glstate.occlusion_query, glstate.queries[len(lookup)])
-            glDrawArrays(GL_TRIANGLES, self.base + self.outlinelen, len(self.dynamic_data)/6 - self.outlinelen)
+            glDrawArrays(GL_TRIANGLES, self.base + self.outlinelen, len(self.dynamic_data)//6 - self.outlinelen)
             glBegin(GL_POINTS)
             glVertex3f(*self.points[0][0])	# draw a point so selectable even if no fragments generated
             glEnd()
             glEndQuery(glstate.occlusion_query)
         else:
             glLoadName(len(lookup))
-            glDrawArrays(GL_TRIANGLES, self.base + self.outlinelen, len(self.dynamic_data)/6 - self.outlinelen)
+            glDrawArrays(GL_TRIANGLES, self.base + self.outlinelen, len(self.dynamic_data)//6 - self.outlinelen)
         # Skip overhead of drawing outline, on the assumption that the Line/Network segments cover the outline
         lookup.append(self)
         return True
@@ -2354,7 +2354,7 @@ class Line(Polygon):
                 for i in range(base, base+ntris, 3):
                     buckets.add(ClutterDef.OUTLINELAYER, None, i, 3)
             base += ntris
-        assert base-self.base == len(self.dynamic_data)/6, "%s %s" % (base-self.base, len(self.dynamic_data)/6)
+        assert base-self.base == len(self.dynamic_data)//6, "%s %s" % (base-self.base, len(self.dynamic_data)//6)
         return self.dynamic_data
 
     def move(self, dlat, dlon, dhdg, dparam, loc, tile):
@@ -2414,9 +2414,9 @@ class String(Polygon):
         if node:
             return Polygon.locationstr(self, dms, imp, node)
         elif self.param:
-            return u'%s  Spacing\u2195 %3dm  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
+            return '%s  Spacing\u2195 %3dm  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), self.param, len(self.nodes[0]))
         else:
-            return u'%s  Spacing\u2195 Midpoint  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), len(self.nodes[0]))
+            return '%s  Spacing\u2195 Midpoint  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), len(self.nodes[0]))
 
     def layout(self, tile, selectednode=None, recalc=True):
         if self.islaidout() and not recalc:
@@ -2561,11 +2561,11 @@ class Network(String,Line):
         if node:
             (i,j)=node
             if j==0 or j==len(self.nodes[i])-1:
-                return Polygon.locationstr(self, dms, imp, node, u'  Level\u2195 %s' % (self.nodes[i][j].param or 'Ground'))
+                return Polygon.locationstr(self, dms, imp, node, '  Level\u2195 %s' % (self.nodes[i][j].param or 'Ground'))
             else:
                 return Polygon.locationstr(self, dms, imp, node)
         else:
-            return u'%s  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), len(self.nodes[0]))
+            return '%s  (%d nodes)' % (self.latlondisp(dms, self.lat, self.lon), len(self.nodes[0]))
 
     def pick_dynamic(self, glstate, lookup):
         if self.definition.segments:
@@ -2636,4 +2636,4 @@ Exclude.TYPES={PolygonDef.EXCLUDE+'Beaches': Beach,
                PolygonDef.EXCLUDE+ NetworkDef.TABNAME: Network,
                PolygonDef.EXCLUDE+'Strings': String}
 if __debug__:	# check we have a type for every name
-    for name in Exclude.NAMES.values(): assert name in Exclude.TYPES
+    for name in list(Exclude.NAMES.values()): assert name in Exclude.TYPES

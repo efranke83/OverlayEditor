@@ -53,12 +53,12 @@ class Prefs:
             if not isdir(dirname(self.filename)):
                 makedirs(dirname(self.filename))
         if not self.filename:
-            self.filename=join(expanduser('~').decode(getfilesystemencoding() or 'utf-8'), '.%s' % appname.lower())
+            self.filename=join(expanduser('~'), '.%s' % appname.lower())
         self.read()
 
     def read(self):
         try:
-            handle=codecs.open(self.filename, 'rU', 'utf-8')
+            handle=codecs.open(self.filename, 'r', 'utf-8')
             self.xplane=handle.readline().strip()
             handle.readline().strip()	# skip package
             #if self.package=='None': self.package=None
@@ -80,6 +80,8 @@ class Prefs:
                     pass
             handle.close()
             self.setxpver()
+        except FileNotFoundError:
+            return
         except:
             if __debug__: print_exc()
 
@@ -91,7 +93,7 @@ class Prefs:
                 self.xplane, self.package, self.options))
             if self.imageryprovider:
                 handle.write('*imagery=%s\n' % self.imageryprovider)
-            for pkg, args in self.packageprops.iteritems():
+            for pkg, args in self.packageprops.items():
                 if not pkg: continue	# unsaved Untitled
                 handle.write('%s="%s" %s\n' % (pkg, args[0], ' '.join(['%14.9f' % i for i in args[1:]])))
             handle.close()

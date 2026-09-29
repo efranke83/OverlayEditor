@@ -61,7 +61,7 @@ class LayerBucket:
         self.drawbuckets[texture].add(first, count)
 
     def draw(self, glstate):
-        for texture, bucket in self.drawbuckets.iteritems():
+        for texture, bucket in self.drawbuckets.items():
             glstate.set_texture(texture)
             bucket.draw(glstate)
 

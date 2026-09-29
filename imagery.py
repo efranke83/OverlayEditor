@@ -2,10 +2,11 @@ from OpenGL.GLU import *
 import PIL.Image
 
 from email.utils import formatdate, parsedate_tz
+import json
 from math import atan, cos, degrees, exp, floor, log, pi, radians, sin
 from os import environ, getenv, makedirs, unlink
 from os.path import basename, dirname, exists, expanduser, isdir, join
-from Queue import Queue
+from queue import Queue
 import sys
 from sys import getfilesystemencoding, platform
 from tempfile import gettempdir
@@ -33,7 +34,7 @@ try:
 
 except:
     if __debug__: print_exc()
-    import urllib2
+    import urllib.request, urllib.error, urllib.parse
 
     # mimimal implementation of requests interface
 
@@ -46,17 +47,12 @@ except:
             self.content = content
 
         def json(self):
-            # Python 2.5 doesn't have json module, so here's a quick and dirty decoder. Doesn't santise input.
-            null = None
-            true = True
-            false = False
             text = self.content.decode('utf-8').strip()	# Should look for charset in Content-Type header
-            if not text.startswith('{'): return {}
-            return eval(text.replace('\/','/'))
+            return json.loads(text)
 
         def raise_for_status(self):
             if self.status_code >= 400:
-                raise urllib2.HTTPError(self.url, self.status_code, '%d %s' % (self.status_code, self.status_code >= 500 and 'Server Error' or 'Client Error'), self.headers, None)
+                raise urllib.error.HTTPError(self.url, self.status_code, '%d %s' % (self.status_code, self.status_code >= 500 and 'Server Error' or 'Client Error'), self.headers, None)
 
     class Session(object):
 
@@ -64,14 +60,14 @@ except:
             self.headers = {}
 
         def get(self, url, timeout=None, headers={}):
-            request = urllib2.Request(url, None, dict(self.headers, **headers))	# Python 2.5 urllib2 doesn't support timeout
+            request = urllib.request.Request(url, None, dict(self.headers, **headers))	# Python 2.5 urllib2 doesn't support timeout
             try:
-                h = urllib2.urlopen(request)
+                h = urllib.request.urlopen(request)
                 r = Response(h.geturl(), h.code, h.info(), h.read())
                 h.close()
                 return r
-            except urllib2.HTTPError, e:
-                return urllib2.Response(url, e.code, {}, '')
+            except urllib.error.HTTPError as e:
+                return Response(url, e.code, {}, b'')
             except:
                 raise
 
@@ -88,9 +84,9 @@ class Filecache:
     def __init__(self):
         if platform.startswith('linux'):
             # http://standards.freedesktop.org/basedir-spec/latest/ar01s03.html
-            self.cachedir=(getenv('XDG_CACHE_HOME') or expanduser('~/.cache')).decode(getfilesystemencoding() or 'utf-8')
+            self.cachedir=getenv('XDG_CACHE_HOME') or expanduser('~/.cache')
         elif platform=='darwin':
-            self.cachedir=expanduser('~/Library/Caches').decode(getfilesystemencoding() or 'utf-8')
+            self.cachedir=expanduser('~/Library/Caches')
         elif platform=='win32':
             import ctypes, ctypes.wintypes
             buf= ctypes.create_unicode_buffer(ctypes.wintypes.MAX_PATH)
@@ -112,7 +108,7 @@ class Filecache:
         self.files={}
         self.starttime=int(time.time())
         try:
-            h=open(join(self.cachedir, Filecache.directory), 'rU')
+            h=open(join(self.cachedir, Filecache.directory), 'r')
             for line in h:
                 (name, accessed, modified)=line.split()
                 if self.starttime-int(accessed) > Filecache.maxage:
@@ -171,8 +167,8 @@ class Filecache:
                 # ArcGIS doesn't give any indication that it's serving a placeholder. Assume small filesize = placeholder
                 self.files[name] = False
                 return False
-            elif r.status_code / 100 == 4:	# Client error including Not Found
-                if __debug__: print url, r.status_code
+            elif r.status_code // 100 == 4:	# Client error including Not Found
+                if __debug__: print(url, r.status_code)
                 self.files[name] = False
                 return False
             elif r.status_code == 304:	# Not Modified
@@ -191,7 +187,7 @@ class Filecache:
         except:
             # Some sort of connection or server error
             if __debug__:
-                print url
+                print(url)
                 print_exc()
             return None	# Try again in future
 
@@ -303,7 +299,7 @@ class Imagery:
         # b) try to limit cluttering up the VBO with allocations we may not need again;
         # c) images by straddle multiple tiles and these would need to be recalculated anyway.
         self.drain()
-        for placement in self.placementcache.itervalues():
+        for placement in self.placementcache.values():
             if placement: placement.clearlayout()
         self.placementcache={}
         self.placementactive=[]
@@ -336,13 +332,13 @@ class Imagery:
             return []	# Don't do anything on startup. Can't do anything without a valid provider.
 
         # layout assumes mesh loaded
-        assert (int(floor(self.loc[0])),int(floor(self.loc[1])),prefs.options&Prefs.ELEVATION) in self.canvas.vertexcache.elevation, '%s %s' % ((int(floor(self.loc[0])),int(floor(self.loc[1])),prefs.options&Prefs.ELEVATION), self.canvas.vertexcache.elevation.keys())
+        assert (int(floor(self.loc[0])),int(floor(self.loc[1])),prefs.options&Prefs.ELEVATION) in self.canvas.vertexcache.elevation, '%s %s' % ((int(floor(self.loc[0])),int(floor(self.loc[1])),prefs.options&Prefs.ELEVATION), list(self.canvas.vertexcache.elevation.keys()))
 
         # http://msdn.microsoft.com/en-us/library/bb259689.aspx
         # http://wiki.openstreetmap.org/wiki/Slippy_map_tilenames#Resolution_and_Scale
         width=dist+dist				# Width in m of screen (from glOrtho setup)
         ppm=screensize.width/width		# Pixels on screen required by 1 metre, ignoring tilt
-        levelmin = max(self.provider_tilesize / 256 + (prefs.options&Prefs.ELEVATION and 11 or 9), self.provider_levelmin)	# arbitrary - tessellating out at higher levels takes too long
+        levelmin = max(self.provider_tilesize // 256 + (prefs.options&Prefs.ELEVATION and 11 or 9), self.provider_levelmin)	# arbitrary - tessellating out at higher levels takes too long
         level0mpp = 2 * pi * 6378137 / self.provider_tilesize  	# metres per pixel at level 0
         desired = int(round(log(ppm*level0mpp*cos(radians(self.loc[0])), 2)))	# zoom level required
         actual = max(min(desired, self.provider_levelmax), levelmin + 1)
@@ -352,7 +348,7 @@ class Imagery:
         # coverage=width/(self.provider_tilesize * mpp)		# how many tiles to cover screen width - in practice varies between ~2.4 and ~4.8
 
         (cx, cy) = self.latlon2xy(self.loc[0], self.loc[1], actual)	# centre tile
-        if __debug__: print "Desire imagery level", desired, actual, cx, cy
+        if __debug__: print("Desire imagery level", desired, actual, cx, cy)
 
         # Display what we already have available
 
@@ -399,15 +395,15 @@ class Imagery:
         # No imagery available at all zoomed out. Go up again and get 2x2 tiles around the centre tile.
         while fail2 and level2 > levelmin:
             level2 -= 1
-            cx /= 2
-            cy /= 2
+            cx //= 2
+            cy //= 2
             for (x2, y2) in self.zoomout2x2(cx, cy):
                 if self.fetchplacement(x2, y2, level2):
                     fail2 = False		# Some imagery is available at this level
                     placements.insert(0, self.getplacement(x2, y2, level2))
 
         if __debug__:
-            if level2 < actual-1: print "Actual imagery level", level2
+            if level2 < actual-1: print("Actual imagery level", level2)
 
         for placement in self.placementactive:
             if placement not in placements:
@@ -431,14 +427,14 @@ class Imagery:
 
     # Returns the 4 adjacent zoomed out tiles in priority order
     def zoomout2x2(self, x, y):
-        (x2, y2) = (x/2, y/2)	# zoomed out
+        (x2, y2) = (x//2, y//2)	# zoomed out
         ox = x2 + (x % 2 or -1)
         oy = y2 + (y % 2 or -1)
         return [(x2, y2), (x2, oy), (ox, y2), (ox, oy)]
 
     # Returns the 12 next adjacent zoomed out tiles in priority order
     def margin4x4(self, x, y):
-        (x2, y2) = (x/2, y/2)	# zoomed out
+        (x2, y2) = (x//2, y//2)	# zoomed out
         bx = x2 + (x % 2 and -1 or -2)
         by = y2 + (y % 2 and -1 or -2)
         return [(bx+1, by), (bx+2, by), (bx+3, by+1), (bx+3, by+2), (bx+2, by+3), (bx+1, by+3), (bx, by+2), (bx, by+1),
@@ -446,7 +442,7 @@ class Imagery:
 
     # Returns the 16 adjacent zoomed out tiles in priority order
     def zoomout4x4(self, x, y):
-        (x2, y2) = (x/2, y/2)	# zoomed out
+        (x2, y2) = (x//2, y//2)	# zoomed out
         ox = x % 2 and -1 or -2
         oy = y % 2 and -1 or -2
         delta = [(0,0),					# centre
@@ -467,11 +463,11 @@ class Imagery:
             if placement:
                 # Load texture if it's not already
                 if not placement.definition.texture:
-                    if __debug__: clock=time.clock()
+                    if __debug__: clock=time.perf_counter()
                     assert placement.texdata, self.provider_url(*key)	# shouldn't have created a placement if couldn't load the image for it
                     placement.definition.texture = self.canvas.vertexcache.texcache.assign(*placement.texdata)
                     placement.texdata = None	# No longer needed
-                    if __debug__: print "%6.3f time in imagery load   for %s" % (time.clock()-clock, placement.name)
+                    if __debug__: print("%6.3f time in imagery load   for %s" % (time.perf_counter()-clock, placement.name))
                     assert placement.base is None, placement	# Placement shouldn't have been allocated yet
 
                 # Layout and/or allocate into VBO if it's not already
@@ -624,7 +620,7 @@ class Imagery:
             return
 
         try:
-            if __debug__: clock=time.clock()
+            if __debug__: clock=time.perf_counter()
             texdata = self.canvas.vertexcache.texcache.get(filename, alpha=False, wrap=False, downsample=False, fixsize=True, defer=True)
         except:
             if __debug__: print_exc()
@@ -644,13 +640,13 @@ class Imagery:
             placement.texdata = texdata
         else:
             placement.definition.texture = texdata	# already in the cache
-        if __debug__: clock=time.clock()
+        if __debug__: clock=time.perf_counter()
         placement.layout(self.tile, tls=tls)
         if not placement.dynamic_data.size:
-            if __debug__: print "DrapedImage layout failed for %s - no tris" % placement.name
+            if __debug__: print("DrapedImage layout failed for %s - no tris" % placement.name)
             placement = False
         else:
-            if __debug__: print "%6.3f time in imagery read & layout for %s" % (time.clock()-clock, placement.name)
+            if __debug__: print("%6.3f time in imagery read & layout for %s" % (time.perf_counter()-clock, placement.name))
             self.canvas.Refresh()	# Probably wanting to display this - will be allocated during OnPaint
         self.placementcache[key] = placement
         return
